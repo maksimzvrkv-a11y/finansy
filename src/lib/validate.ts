@@ -29,7 +29,8 @@ const accountSchema = z
     openingBalance: money.optional(),
     rate: money.optional(),
     termMonths: money.optional(),
-    endDate: dateString.optional()
+    endDate: dateString.optional(),
+    interestMode: z.enum(['manual', 'auto']).optional()
   })
   .passthrough()
 
@@ -83,7 +84,7 @@ const goalSchema = z
 const operationSchema = z
   .object({
     id: z.string().min(1),
-    kind: z.enum(['income', 'expense', 'contribution', 'transfer', 'correction']),
+    kind: z.enum(['income', 'expense', 'contribution', 'transfer', 'correction', 'interest']),
     date: dateString,
     month: monthString,
     amount: money,

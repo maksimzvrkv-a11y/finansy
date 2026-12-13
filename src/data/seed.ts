@@ -143,7 +143,8 @@ export function createSeed(): AppData {
         openingBalance: 370000,
         rate: 14,
         termMonths: 3,
-        endDate: '2027-03-12'
+        endDate: '2027-03-12',
+        interestMode: 'auto'
       },
       {
         id: 'acc-tbank',

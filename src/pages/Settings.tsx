@@ -1164,6 +1164,7 @@ function AccountEditSheet({
   const [openingBalance, setOpeningBalance] = useState(0)
   const [rate, setRate] = useState(0)
   const [endDate, setEndDate] = useState('')
+  const [interestMode, setInterestMode] = useState<'manual' | 'auto'>('manual')
 
   useEffect(() => {
     if (editing === 'new') {
@@ -1173,6 +1174,7 @@ function AccountEditSheet({
       setOpeningBalance(0)
       setRate(0)
       setEndDate('')
+      setInterestMode('manual')
     } else if (account) {
       setBank(account.bank)
       setKind(account.kind)
@@ -1180,6 +1182,7 @@ function AccountEditSheet({
       setOpeningBalance(account.openingBalance ?? 0)
       setRate(account.rate ?? 0)
       setEndDate(account.endDate ?? '')
+      setInterestMode(account.interestMode === 'auto' ? 'auto' : 'manual')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing])
@@ -1192,7 +1195,8 @@ function AccountEditSheet({
       name: name.trim() || 'Счёт',
       openingBalance,
       rate: rate || undefined,
-      endDate: endDate || undefined
+      endDate: endDate || undefined,
+      interestMode: kind === 'вклад' ? interestMode : undefined
     }
     if (isNew) s.addAccount(payload)
     else if (account) s.updateAccount(account.id, payload)
@@ -1247,7 +1251,7 @@ function AccountEditSheet({
           />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Ставка, %">
+          <Field label="Ставка, % годовых" hint="14 означает 14% годовых">
             <input
               type="number"
               className={inputCls}
@@ -1264,6 +1268,35 @@ function AccountEditSheet({
             />
           </Field>
         </div>
+        {kind === 'вклад' && rate > 0 && (
+          <Field label="Начисление процентов" hint="Доход = баланс × ставка / 12 в месяц">
+            <div role="radiogroup" aria-label="Начисление процентов" className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  ['manual', 'Вручную'],
+                  ['auto', 'Автоматически']
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={interestMode === value}
+                  aria-label={`Начисление: ${label}`}
+                  onClick={() => setInterestMode(value)}
+                  className={cx(
+                    'h-11 rounded-xl border px-3 text-[13px] font-medium transition-colors',
+                    interestMode === value
+                      ? 'border-accent bg-accent-soft text-accent'
+                      : 'border-line bg-surface text-ink-soft hover:bg-surface2'
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </Field>
+        )}
       </div>
     </Sheet>
   )

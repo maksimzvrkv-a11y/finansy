@@ -15,12 +15,18 @@ import { createEmpty, createSeed, SCHEMA_VERSION } from '../data/seed'
 const initialData =
   import.meta.env.VITE_EMPTY_START === '1' ? createEmpty() : createSeed()
 import {
+  accountInterestMode,
+  balanceBeforeInterest,
   computePlan,
   defaultSourceAccountId,
+  estimatedInterest,
   goalSaved,
-  incomeReconciliation
+  hasInterestOperation,
+  incomeReconciliation,
+  interestAccrualMonths,
+  monthlyInterest
 } from '../lib/engine'
-import { monthKey, todayISO } from '../lib/dates'
+import { monthKey, prevMonth, todayISO } from '../lib/dates'
 import { createAppStorage } from '../lib/storage'
 
 function uid(prefix: string): string {
@@ -104,6 +110,8 @@ interface Actions {
   addAccount: (input: Omit<Account, 'id'>) => void
   updateAccount: (id: string, patch: Partial<Account>) => void
   deleteAccount: (id: string) => void
+  accrueInterest: (accountId: string, month: string) => number
+  accrueAllInterest: () => number
 
   addFreeLimit: (input: Omit<FreeLimit, 'id'>) => void
   updateFreeLimit: (id: string, patch: Partial<FreeLimit>) => void
@@ -223,7 +231,8 @@ export function normalize(input: unknown): AppData {
     .map((a) => ({
       ...a,
       openingBalance:
-        typeof (a as Account).openingBalance === 'number' ? (a as Account).openingBalance : 0
+        typeof (a as Account).openingBalance === 'number' ? (a as Account).openingBalance : 0,
+      interestMode: (a as Account).interestMode === 'auto' ? 'auto' : 'manual'
     }))
 
   const freeLimits: FreeLimit[] = (Array.isArray(d.freeLimits) ? d.freeLimits : [])
@@ -569,6 +578,71 @@ export const useStore = create<Store>()(
           if (usedByGoal || usedByOperation) return {}
           return { accounts: s.accounts.filter((a) => a.id !== id) }
         }),
+
+      accrueInterest: (accountId, month) => {
+        let added = 0
+        set((s) => {
+          const account = s.accounts.find((a) => a.id === accountId)
+          if (!account || account.kind !== 'вклад') return {}
+          if (hasInterestOperation(s, accountId, month)) return {}
+          const amount = monthlyInterest(account, balanceBeforeInterest(s, accountId, month))
+          if (amount <= 0) return {}
+          added = 1
+          return {
+            operations: [
+              ...s.operations,
+              {
+                id: uid('op'),
+                kind: 'interest',
+                date: `${month}-28`,
+                month,
+                amount,
+                title: 'Проценты по вкладу',
+                accountId,
+                toAccountId: accountId,
+                comment: `${account.rate}% годовых за ${month}`
+              }
+            ]
+          }
+        })
+        return added
+      },
+      accrueAllInterest: () => {
+        let added = 0
+        set((s) => {
+          const currentReal = monthKey()
+          const target =
+            s.settings.month >= currentReal ? prevMonth(currentReal) : s.settings.month
+          const operations = [...s.operations]
+          const autoAccounts = s.accounts.filter(
+            (a) => a.kind === 'вклад' && accountInterestMode(s, a) === 'auto'
+          )
+          autoAccounts.forEach((account) => {
+            interestAccrualMonths(s, account, target).forEach((month) => {
+              if (hasInterestOperation(s, account.id, month)) return
+              const amount = monthlyInterest(
+                account,
+                balanceBeforeInterest(s, account.id, month)
+              )
+              if (amount <= 0) return
+              operations.push({
+                id: uid('op'),
+                kind: 'interest',
+                date: `${month}-28`,
+                month,
+                amount,
+                title: 'Проценты по вкладу',
+                accountId: account.id,
+                toAccountId: account.id,
+                comment: `${account.rate}% годовых за ${month}`
+              })
+              added += 1
+            })
+          })
+          return { operations }
+        })
+        return added
+      },
 
       addFreeLimit: (input) =>
         set((s) => {

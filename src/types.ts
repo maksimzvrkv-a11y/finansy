@@ -2,6 +2,7 @@ export type Theme = 'light' | 'dark'
 export type Accent = 'blue' | 'pink' | 'green' | 'violet' | 'amber'
 export type AccountKind = 'накопительный' | 'вклад' | 'текущий' | 'карта'
 export type GoalRule = 'cushion' | 'apartment' | 'byDeadline' | 'fixed'
+export type InterestMode = 'manual' | 'auto'
 
 export interface Account {
   id: string
@@ -12,6 +13,7 @@ export interface Account {
   rate?: number
   termMonths?: number
   endDate?: string
+  interestMode?: InterestMode
 }
 
 export interface Income {
@@ -31,7 +33,7 @@ export interface Expense {
   mandatory: boolean
 }
 
-export type OperationKind = 'income' | 'expense' | 'contribution' | 'transfer' | 'correction'
+export type OperationKind = 'income' | 'expense' | 'contribution' | 'transfer' | 'correction' | 'interest'
 
 export interface Operation {
   id: string

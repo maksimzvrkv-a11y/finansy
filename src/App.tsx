@@ -58,6 +58,8 @@ export function App() {
     }
 
     check()
+
+    useStore.getState().accrueAllInterest()
     const interval = window.setInterval(check, 15 * 60 * 1000)
     const onVisible = () => {
       if (document.visibilityState === 'visible') check()

@@ -7,18 +7,24 @@ import {
   accountBalances,
   accountShortfall,
   accountsTotal,
+  balanceBeforeInterest,
   ceil500,
   collectReminders,
   computePlan,
   cushionTarget,
   desiredContributionAtStart,
+  estimatedInterest,
   freeLimitsUsage,
   goalSaved,
   goalTarget,
+  hasInterestOperation,
   incomeReconciliation,
+  interestAccrualMonths,
   isTravelGoal,
+  monthlyInterest,
   overPlanAmount,
   plannedExpenseSuggestions,
+  projectedInterest,
   reconcileAccounts,
   transfers,
   travelStats
@@ -778,5 +784,156 @@ describe('дефицит, переводы и исторический план'
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+
+describe('проценты по вкладу', () => {
+  const depositAccount: AppData['accounts'][number] = {
+    id: 'dep',
+    bank: 'Банк',
+    kind: 'вклад',
+    name: 'Вклад',
+    openingBalance: 100000,
+    rate: 14,
+    endDate: '2027-04-30',
+    interestMode: 'auto'
+  }
+
+  it('считает месячный доход как годовых/12 от баланса', () => {
+    expect(monthlyInterest(depositAccount, 100000)).toBe(1167)
+    expect(monthlyInterest(depositAccount, 50000)).toBe(583)
+    expect(monthlyInterest({ ...depositAccount, rate: 0 }, 100000)).toBe(0)
+    expect(monthlyInterest({ ...depositAccount, kind: 'накопительный' }, 100000)).toBe(0)
+  })
+
+  it('баланс для начисления не включает уже добавленные проценты', () => {
+    const data = make({
+      accounts: [depositAccount],
+      operations: [
+{
+          id: 'op1',
+          kind: 'contribution',
+          date: '2026-11-05',
+          month: '2026-11',
+          amount: 40000,
+          title: 'Взнос',
+          goalId: 'g',
+          toAccountId: 'dep'
+        },
+        {
+          id: 'int1',
+          kind: 'interest',
+          date: '2026-11-28',
+          month: '2026-11',
+          amount: 1167,
+          title: 'Проценты по вкладу',
+          accountId: 'dep',
+          toAccountId: 'dep'
+        }
+      ]
+    })
+
+    expect(balanceBeforeInterest(data, 'dep', '2026-12')).toBe(140000)
+    expect(accountBalances(data, '2026-11').find((b) => b.account.id === 'dep')?.balance).toBe(
+      141167
+    )
+  })
+
+  it('находит месяцы для автоматического начисления', () => {
+    const data = make({
+      accounts: [depositAccount],
+      settings: { ...settings, month: '2027-02' },
+      operations: [
+{
+          id: 'op1',
+          kind: 'contribution',
+          date: '2027-01-05',
+          month: '2027-01',
+          amount: 50000,
+          title: 'Взнос',
+          goalId: 'g',
+          toAccountId: 'dep'
+        }
+      ]
+    })
+
+    const months = interestAccrualMonths(data, depositAccount, '2027-02')
+    expect(months).toEqual(['2027-01', '2027-02'])
+const estimated = estimatedInterest(data, depositAccount, '2027-02')
+    expect(estimated).toHaveLength(2)
+    expect(estimated[0].amount).toBe(1167)
+    expect(estimated[1].amount).toBe(1750)
+  })
+
+  it('не считает проценты после окончания вклада', () => {
+    const data = make({
+      accounts: [depositAccount],
+      settings: { ...settings, month: '2027-05' },
+      operations: [
+{
+          id: 'op1',
+          kind: 'contribution',
+          date: '2027-01-05',
+          month: '2027-01',
+          amount: 50000,
+          title: 'Взнос',
+          goalId: 'g',
+          toAccountId: 'dep'
+        }
+      ]
+    })
+
+    expect(interestAccrualMonths(data, depositAccount, '2027-05')).toEqual([
+      '2027-01',
+      '2027-02',
+      '2027-03',
+      '2027-04'
+    ])
+    expect(hasInterestOperation(data, 'dep', '2027-04')).toBe(false)
+  })
+
+  it('прогноз дохода к концу срока', () => {
+    const data = make({
+      accounts: [depositAccount],
+      settings: { ...settings, month: '2027-01' },
+      operations: [
+{
+          id: 'op1',
+          kind: 'contribution',
+          date: '2027-01-05',
+          month: '2027-01',
+          amount: 50000,
+          title: 'Взнос',
+          goalId: 'g',
+          toAccountId: 'dep'
+        }
+      ]
+    })
+
+    expect(projectedInterest(data, depositAccount, '2027-01')).toBe(1750 * 3)
+  })
+
+  it('проценты учитываются как доход в сверке счетов', () => {
+    const data = make({
+      accounts: [depositAccount],
+      operations: [
+        {
+          id: 'int1',
+          kind: 'interest',
+          date: '2027-01-28',
+          month: '2027-01',
+          amount: 1167,
+          title: 'Проценты по вкладу',
+          accountId: 'dep',
+          toAccountId: 'dep'
+        }
+      ]
+    })
+
+    const recon = reconcileAccounts(data, '2027-01')
+    expect(recon.income).toBe(1167)
+    expect(recon.accountsTotal).toBe(101167)
+    expect(recon.ok).toBe(true)
   })
 })

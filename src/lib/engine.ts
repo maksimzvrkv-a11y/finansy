@@ -68,7 +68,8 @@ export function operationAccounts(
   data: AppData,
   op: Operation
 ): { from?: string; to?: string } {
-  if (op.kind === 'income') return { to: op.toAccountId ?? op.accountId }
+  if (op.kind === 'income' || op.kind === 'interest')
+    return { to: op.toAccountId ?? op.accountId }
   if (op.kind === 'expense') return { from: op.fromAccountId ?? op.accountId }
   if (op.kind === 'correction') return {}
   const goal = op.goalId ? data.goals.find((g) => g.id === op.goalId) : undefined
@@ -136,6 +137,113 @@ export function accountsTotal(data: AppData, throughMonth?: string): number {
   return accountBalances(data, throughMonth).reduce((s, b) => s + b.balance, 0)
 }
 
+// ---------- Interest ----------
+// Ставка — годовых. Доход за месяц = баланс на начало месяца × ставка / 100 / 12.
+
+export function accountInterestMode(data: AppData, account: Account): Account['interestMode'] {
+  return account.interestMode === 'auto' ? 'auto' : 'manual'
+}
+
+export function interestRatePercent(account: Account): number {
+  return Math.max(0, account.rate ?? 0)
+}
+
+export function monthlyInterest(account: Account, balance: number): number {
+  const rate = interestRatePercent(account)
+  if (account.kind !== 'вклад' || rate <= 0 || balance <= 0) return 0
+  return Math.max(0, Math.round((balance * rate) / 100 / 12))
+}
+
+export function balanceBeforeInterest(data: AppData, accountId: string, month: string): number {
+  const account = data.accounts.find((a) => a.id === accountId)
+  const opening = account?.openingBalance ?? 0
+  return (
+    opening +
+    data.operations.reduce((sum, op) => {
+      if (op.month >= month) return sum
+      if (op.kind === 'interest') return sum
+      const { to, from } = operationAccounts(data, op)
+      if (to === accountId) return sum + op.amount
+      if (from === accountId) return sum - op.amount
+      return sum
+    }, 0)
+  )
+}
+
+export function hasInterestOperation(data: AppData, accountId: string, month: string): boolean {
+  return data.operations.some(
+    (op) => op.kind === 'interest' && (op.toAccountId ?? op.accountId) === accountId && op.month === month
+  )
+}
+
+export function interestAccountFirstMonth(data: AppData, accountId: string): string | undefined {
+  const months = data.operations
+    .filter((op) => {
+      if (op.kind === 'interest') return false
+      const { to, from } = operationAccounts(data, op)
+      return to === accountId || from === accountId
+    })
+    .map((op) => op.month)
+    .sort()
+  return months[0]
+}
+
+export function interestAccrualMonths(
+  data: AppData,
+  account: Account,
+  throughMonth: string
+): string[] {
+  if (account.kind !== 'вклад' || interestRatePercent(account) <= 0) return []
+  const first = interestAccountFirstMonth(data, account.id) ?? throughMonth
+  const endMonth = account.endDate ? account.endDate.slice(0, 7) : undefined
+  const months: string[] = []
+  let cursor = first
+  while (cursor <= throughMonth) {
+    if (!endMonth || cursor <= endMonth) months.push(cursor)
+    cursor = nextMonthKey(cursor)
+  }
+  return months.filter((m) => !hasInterestOperation(data, account.id, m))
+}
+
+export function estimatedInterest(
+  data: AppData,
+  account: Account,
+  throughMonth: string
+): { month: string; amount: number }[] {
+  return interestAccrualMonths(data, account, throughMonth).map((month) => ({
+    month,
+    amount: monthlyInterest(account, balanceBeforeInterest(data, account.id, month))
+  }))
+}
+
+export function projectedInterest(data: AppData, account: Account, month: string): number {
+  if (account.kind !== 'вклад') return 0
+  const rate = interestRatePercent(account)
+  const balance = accountBalance(data, account.id, month)
+  const monthly = monthlyInterest(account, balance)
+  if (monthly <= 0) return 0
+  if (!account.endDate) return monthly
+  const endMonth = account.endDate.slice(0, 7)
+  if (endMonth <= month) return 0
+  let months = 0
+  let cursor = nextMonthKey(month)
+  while (cursor <= endMonth) {
+    months += 1
+    cursor = nextMonthKey(cursor)
+  }
+  return monthly * months
+}
+
+function nextMonthKey(month: string): string {
+  const [year, mon] = month.split('-').map(Number)
+  const d = new Date(Date.UTC(year, mon, 1))
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+export function nextMonthKeyOf(currentMonth: string): string {
+  return nextMonthKey(currentMonth)
+}
+
 export function reconcileAccounts(data: AppData, throughMonth?: string): AccountReconciliation {
   const known = new Set(data.accounts.map((a) => a.id))
   let opening = 0
@@ -158,7 +266,7 @@ export function reconcileAccounts(data: AppData, throughMonth?: string): Account
     const fromKnown = !!from && known.has(from)
     const toKnown = !!to && known.has(to)
 
-    if (op.kind === 'income') {
+    if (op.kind === 'income' || op.kind === 'interest') {
       if (toKnown) income += op.amount
       else {
         unassignedIncome += op.amount
@@ -768,7 +876,8 @@ export const OPERATION_LABEL: Record<Operation['kind'], string> = {
   expense: 'Расход',
   contribution: 'Взнос',
   transfer: 'Перевод',
-  correction: 'Корректировка'
+  correction: 'Корректировка',
+  interest: 'Проценты'
 }
 
 // ---------- Reminders ----------

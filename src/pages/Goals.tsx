@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { useStore } from '../store/useStore'
 import {
+  accountBalance,
+  accountInterestMode,
   accountLabel,
   accountShortfall,
   avgExpenses,
+  balanceBeforeInterest,
   computePlan,
   desiredContribution,
   getAccount,
@@ -11,7 +14,11 @@ import {
   goalTarget,
   goalProgressPct,
   goalSaved,
+  hasInterestOperation,
+  interestRatePercent,
   isTravelGoal,
+  monthlyInterest,
+  projectedInterest,
   travelStats
 } from '../lib/engine'
 import { daysUntil, formatDate, monthReference } from '../lib/dates'
@@ -298,6 +305,16 @@ function ApartmentCard({ goal, onTopUp }: { goal: Goal; onTopUp: () => void }) {
   const ended = depositEnd ? daysLeft < 0 : false
   const endingSoon = depositEnd ? daysLeft >= 0 && daysLeft <= 14 : false
 
+  const isDeposit = account?.kind === 'вклад'
+  const rate = account ? interestRatePercent(account) : 0
+  const monthBalance = account ? accountBalance(s, account.id, s.settings.month) : 0
+  const monthIncome = account ? monthlyInterest(account, monthBalance) : 0
+  const projection = account ? projectedInterest(s, account, s.settings.month) : 0
+  const autoMode = account ? accountInterestMode(s, account) === 'auto' : false
+  const accruedNow = account
+    ? hasInterestOperation(s, account.id, s.settings.month)
+    : false
+
   return (
     <Card className="p-4">
       <GoalHeader
@@ -307,7 +324,11 @@ function ApartmentCard({ goal, onTopUp }: { goal: Goal; onTopUp: () => void }) {
       />
       <div className="mt-3 space-y-2">
         <InfoRow label="Счёт" value={`${account?.bank ?? '—'} · ${account?.name ?? '—'}`} />
-        {account?.rate ? <InfoRow label="Ставка" value={`${account.rate}%`} /> : null}
+        {isDeposit && rate > 0 ? (
+          <InfoRow label="Ставка" value={`${rate}% годовых`} />
+        ) : account?.rate ? (
+          <InfoRow label="Ставка" value={`${account.rate}%`} />
+        ) : null}
         {depositEnd ? (
           ended ? (
             <InfoRow
@@ -321,8 +342,38 @@ function ApartmentCard({ goal, onTopUp }: { goal: Goal; onTopUp: () => void }) {
             />
           )
         ) : null}
+        {isDeposit && rate > 0 && monthIncome > 0 && (
+          <InfoRow label="Доход в месяц" value={`≈ ${rub(monthIncome)} (${rate}% годовых)`} />
+        )}
+        {isDeposit && projection > 0 && (
+          <InfoRow label="Доход к концу срока" value={`≈ ${rub(projection)}`} />
+        )}
         <InfoRow label="Взнос в месяц" value={rub(monthly)} bold />
       </div>
+      {isDeposit && rate > 0 && (
+        <div className="mt-3">
+          {autoMode ? (
+            <p className="rounded-xl bg-ok-soft px-3 py-2 text-[11px] leading-snug text-ok">
+              Проценты начисляются автоматически: {rate}% годовых, операция добавляется в журнал.
+            </p>
+          ) : accruedNow ? (
+            <p className="rounded-xl bg-ok-soft px-3 py-2 text-[11px] leading-snug text-ok">
+              Проценты за {s.settings.month} уже начислены.
+            </p>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="w-full"
+              onClick={() => {
+                s.accrueInterest(account.id, s.settings.month)
+              }}
+            >
+              Начислить проценты за {s.settings.month}
+            </Button>
+          )}
+        </div>
+      )}
       {ended && (
         <p className="mt-2 rounded-xl bg-bad-soft px-3 py-2 text-[11px] leading-snug text-bad">
           Вклад закончился. Проверьте, куда перевести деньги.

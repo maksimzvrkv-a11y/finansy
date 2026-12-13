@@ -137,7 +137,8 @@ export function Finances() {
 
   const opAccountNote = (op: Operation): string => {
     if (op.kind === 'correction') return ''
-    if (op.kind === 'income') return op.toAccountId ? accountFullLabel(s, op.toAccountId) : ''
+    if (op.kind === 'income' || op.kind === 'interest')
+      return op.toAccountId ? accountFullLabel(s, op.toAccountId) : ''
     if (op.kind === 'expense') return op.fromAccountId ? accountFullLabel(s, op.fromAccountId) : ''
     const goal = op.goalId ? s.goals.find((g) => g.id === op.goalId) : undefined
     const to = op.toAccountId ?? goal?.accountId
@@ -983,7 +984,7 @@ export function Finances() {
               )}
               {history.map((o) => {
                 const sign =
-                  o.kind === 'income'
+                  o.kind === 'income' || o.kind === 'interest'
                     ? '+'
                     : o.kind === 'expense'
                       ? '−'
@@ -993,7 +994,7 @@ export function Finances() {
                           : '−'
                         : '→'
                 const tone =
-                  o.kind === 'income'
+                  o.kind === 'income' || o.kind === 'interest'
                     ? 'text-ok'
                     : o.kind === 'expense' || o.kind === 'correction'
                       ? 'text-ink'
@@ -1001,17 +1002,19 @@ export function Finances() {
                 const label =
                   o.kind === 'income'
                     ? 'Доход'
-                    : o.kind === 'expense'
-                      ? o.mandatory
-                        ? 'Обязательный'
-                        : 'Свободный'
-                      : o.kind === 'transfer'
-                        ? 'Перевод'
-                        : o.kind === 'correction'
-                          ? 'Корректировка'
-                          : o.allocation
-                            ? 'Остаток'
-                            : 'Взнос'
+                    : o.kind === 'interest'
+                      ? 'Проценты'
+                      : o.kind === 'expense'
+                        ? o.mandatory
+                          ? 'Обязательный'
+                          : 'Свободный'
+                        : o.kind === 'transfer'
+                          ? 'Перевод'
+                          : o.kind === 'correction'
+                            ? 'Корректировка'
+                            : o.allocation
+                              ? 'Остаток'
+                              : 'Взнос'
                 return (
                   <div key={o.id} className="flex items-center gap-3 px-4 py-3">
                     <div className="min-w-0 flex-1">
@@ -1021,7 +1024,7 @@ export function Finances() {
                         </p>
                         <Badge
                           tone={
-                            o.kind === 'income'
+                            o.kind === 'income' || o.kind === 'interest'
                               ? 'ok'
                               : o.kind === 'expense' && !o.mandatory
                                 ? 'neutral'
