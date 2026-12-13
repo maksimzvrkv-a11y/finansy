@@ -50,7 +50,28 @@ export function App() {
 
   useEffect(() => {
     if (!hydrated) return
-    void showDueReminders(useStore.getState())
+    let active = true
+
+    const check = () => {
+      if (!active) return
+      void showDueReminders(useStore.getState())
+    }
+
+    check()
+    const interval = window.setInterval(check, 15 * 60 * 1000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') check()
+    }
+
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+
+    return () => {
+      active = false
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+    }
   }, [hydrated])
 
   if (!hydrated) {

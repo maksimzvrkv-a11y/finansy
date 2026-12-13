@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useStore } from '../store/useStore'
+import { exportJSON, useStore } from '../store/useStore'
 import {
   accountBalances,
   accountLabel,
+  collectReminders,
   computePlan,
   freeLimitsUsage,
   goalProgressPct,
@@ -13,9 +14,15 @@ import {
   overPlanAmount,
   travelStats
 } from '../lib/engine'
-import { daysUntil, formatDate, monthReference } from '../lib/dates'
+import { daysUntil, formatDate, monthReference, todayISO } from '../lib/dates'
+import {
+  backupAgeLabel,
+  getBackupStatus,
+  markBackupDone
+} from '../lib/backup'
+import { downloadFile } from '../lib/download'
 import { daysWord, num, pct, plural, rub } from '../lib/format'
-import { Badge, Card, Money, ProgressBar, SectionTitle, cx } from '../components/ui'
+import { Badge, Button, Card, Money, ProgressBar, SectionTitle, cx, useToast } from '../components/ui'
 import { CopyButton } from '../components/CopyButton'
 import { MiniDonut } from '../components/MiniDonut'
 import { IconAlert, IconCheck } from '../components/icons'
@@ -24,8 +31,28 @@ import { MonthSwitcher } from '../components/MonthSwitcher'
 export function Overview() {
   const s = useStore()
   const navigate = useNavigate()
+  const toast = useToast()
   const plan = computePlan(s, s.settings.month)
   const month = s.settings.month
+  const [backup, setBackup] = useState(() => getBackupStatus())
+  const reminders = collectReminders(s).filter(
+    (reminder) =>
+      reminder.kind === 'contribution' ||
+      (reminder.kind === 'goal' && (reminder.days ?? 0) >= 0)
+  )
+  const hasData =
+    s.accounts.length > 0 ||
+    s.incomes.length > 0 ||
+    s.expenses.length > 0 ||
+    s.goals.length > 0 ||
+    s.operations.length > 0
+
+  const saveBackup = () => {
+    downloadFile(`finansy-backup-${todayISO()}.json`, exportJSON(), 'application/json')
+    markBackupDone()
+    setBackup(getBackupStatus())
+    toast('Резервная копия сохранена')
+  }
 
   const reference = monthReference(month)
   const travel = s.goals.find(
@@ -150,6 +177,44 @@ export function Overview() {
         </div>
         <MonthSwitcher month={month} onChange={s.setMonth} compact />
       </header>
+
+      {backup.due && hasData && (
+        <Card className="flex items-center gap-3 p-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-medium text-ink">Пора сохранить резервную копию</p>
+            <p className="mt-0.5 text-[11px] leading-snug text-ink-faint">
+              {backupAgeLabel(backup)}. Данные хранятся только на этом устройстве.
+            </p>
+          </div>
+          <Button size="sm" variant="primary" onClick={saveBackup}>
+            Скачать копию
+          </Button>
+        </Card>
+      )}
+
+      {reminders.length > 0 && (
+        <Card className="p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[13px] font-medium text-ink">Напоминания</p>
+            <Button size="sm" variant="ghost" onClick={() => navigate('/settings')}>
+              Настройки
+            </Button>
+          </div>
+          <div className="mt-1 space-y-2">
+            {reminders.slice(0, 3).map((reminder) => (
+              <div key={reminder.id}>
+                <p className="text-[12.5px] font-medium leading-snug text-ink">
+                  {reminder.title}
+                </p>
+                <p className="text-[11px] leading-snug text-ink-faint">{reminder.detail}</p>
+              </div>
+            ))}
+            {reminders.length > 3 && (
+              <p className="text-[11px] text-ink-faint">Ещё {reminders.length - 3} в настройках.</p>
+            )}
+          </div>
+        </Card>
+      )}
 
       <Card className="p-4">
         <div className="flex items-start justify-between gap-3">

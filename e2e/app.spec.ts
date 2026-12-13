@@ -315,6 +315,18 @@ test('при зависании IndexedDB старый localStorage не зат�
   expect(await page.evaluate(() => localStorage.getItem('finansy-store'))).toBe('SENTINEL')
 })
 
+test('напоминание о резервной копии исчезает после скачивания', async ({ page }) => {
+  await reset(page)
+
+  await expect(page.getByText('Пора сохранить резервную копию')).toBeVisible()
+  await page.getByRole('button', { name: 'Скачать копию' }).click()
+  await expect(page.getByText('Резервная копия сохранена')).toBeVisible()
+  await expect(page.getByText('Пора сохранить резервную копию')).toHaveCount(0)
+
+  const lastBackup = await page.evaluate(() => localStorage.getItem('finansy-last-backup'))
+  expect(lastBackup).toBeTruthy()
+})
+
 test('импорт JSON сохраняет операции и меняет цель', async ({ page }) => {
   await reset(page)
   await page.getByRole('link', { name: 'Настройки' }).click()

@@ -13,6 +13,12 @@ import {
 } from '../lib/engine'
 import { csvFileName, operationsToCSV } from '../lib/csv'
 import { todayISO } from '../lib/dates'
+import {
+  backupAgeLabel,
+  backupStatusAt,
+  getLastBackupAt,
+  markBackupDone
+} from '../lib/backup'
 import { downloadFile } from '../lib/download'
 import { getStorageInfo, HISTORY_THRESHOLD } from '../lib/storage'
 import { checkForAppUpdate } from '../lib/pwa'
@@ -100,6 +106,8 @@ export function Settings() {
   } | null>(null)
   const [checkingUpdate, setCheckingUpdate] = useState(false)
   const [permission, setPermission] = useState(notificationSupport())
+  const [lastBackup, setLastBackup] = useState<string | null>(() => getLastBackupAt())
+  const backup = backupStatusAt(lastBackup)
 
   const ordered = [...s.goals].sort((a, b) => a.priority - b.priority)
   const plan = computePlan(s, s.settings.month)
@@ -146,7 +154,9 @@ export function Settings() {
       exportJSON(),
       'application/json'
     )
-    toast('Экспорт готов')
+    markBackupDone()
+    setLastBackup(getLastBackupAt())
+    toast('Резервная копия сохранена')
   }
 
   const downloadCSV = () => {
@@ -623,7 +633,7 @@ export function Settings() {
       <Card className="p-4">
         <SectionTitle title="Напоминания" subtitle="Вклад, дедлайны и взносы" />
         <label className="flex items-center justify-between rounded-xl bg-surface2 px-3 py-3">
-          <span className="text-[13px] text-ink-soft">Показывать при запуске</span>
+          <span className="text-[13px] text-ink-soft">Показывать напоминания</span>
           <input
             type="checkbox"
             checked={s.settings.remindersEnabled}
@@ -662,6 +672,11 @@ export function Settings() {
           </div>
         </div>
 
+        <p className="mt-2 text-[11px] leading-snug text-ink-faint">
+          Проверяем при открытии и возврате в приложение. В фоне системные уведомления зависят от
+          телефона; на iPhone — после установки на экран «Домой».
+        </p>
+
         {reminders.length === 0 ? (
           <p className="mt-3 text-[11.5px] text-ink-faint">Срочных напоминаний нет.</p>
         ) : (
@@ -690,9 +705,21 @@ export function Settings() {
       <div>
         <SectionTitle title="Данные" />
         <Card className="p-4">
+          <div className="mb-3 rounded-xl bg-surface2 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] text-ink-soft">Резервная копия</span>
+              <Badge tone={backup.due ? 'warn' : 'ok'}>
+                {backup.due ? 'пора обновить' : 'актуальна'}
+              </Badge>
+            </div>
+            <p className="mt-1 text-[11.5px] leading-snug text-ink-faint">
+              {backupAgeLabel(backup)}. Напоминаем раз в 7 дней; данные хранятся только на этом
+              устройстве.
+            </p>
+          </div>
           <div className="space-y-2">
             <Button variant="secondary" className="w-full justify-start" onClick={download}>
-              <IconDownload size={16} /> Экспорт JSON
+              <IconDownload size={16} /> Скачать резервную копию
             </Button>
             <Button variant="secondary" className="w-full justify-start" onClick={downloadCSV}>
               <IconDownload size={16} /> Экспорт операций в CSV
