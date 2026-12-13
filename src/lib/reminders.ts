@@ -3,6 +3,7 @@ import { collectReminders } from './engine'
 import { todayISO } from './dates'
 
 const SENT_KEY = 'finansy-reminders-sent'
+let showing = false
 
 type SentMap = Record<string, string>
 
@@ -98,14 +99,19 @@ export async function showLocalNotification(reminder: Reminder): Promise<boolean
 }
 
 export async function showDueReminders(data: AppData): Promise<Reminder[]> {
-  if (!data.settings.remindersEnabled) return []
+  if (!data.settings.remindersEnabled || showing) return []
   const due = unseenReminders(data)
   if (due.length === 0) return []
 
-  const shown: Reminder[] = []
-  for (const reminder of due) {
-    if (await showLocalNotification(reminder)) shown.push(reminder)
+  showing = true
+  try {
+    const shown: Reminder[] = []
+    for (const reminder of due) {
+      if (await showLocalNotification(reminder)) shown.push(reminder)
+    }
+    if (shown.length > 0) markRemindersSent(shown)
+    return shown
+  } finally {
+    showing = false
   }
-  if (shown.length > 0) markRemindersSent(shown)
-  return shown
 }

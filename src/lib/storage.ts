@@ -15,6 +15,7 @@ interface StorageInfo {
   largeHistory: boolean
   degraded: boolean
   blocked: boolean
+  ready: boolean
 }
 
 const DB_TIMEOUT = 2500
@@ -27,6 +28,7 @@ let operations = 0
 let largeHistory = false
 let degraded = false
 let blocked = false
+let ready = false
 let dbPromise: Promise<IDBDatabase | null> | null = null
 let version = 0
 const listeners = new Set<() => void>()
@@ -55,7 +57,8 @@ export function getStorageInfo(): StorageInfo {
     threshold: HISTORY_THRESHOLD,
     largeHistory,
     degraded,
-    blocked
+    blocked,
+    ready
   }
 }
 
@@ -243,6 +246,7 @@ async function getItem(name: string): Promise<string | null> {
     mode = db ? 'indexeddb' : 'localstorage'
     return null
   } finally {
+    ready = true
     notify()
   }
 }

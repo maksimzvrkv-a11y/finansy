@@ -126,6 +126,26 @@ describe('валидация импорта', () => {
     expect(result.issues[0].message).toBe('сумма не может быть отрицательной')
   })
 
+  it('отклоняет месяц, не совпадающий с датой', () => {
+    const result = validateImport({
+      version: 5,
+      operations: [
+        {
+          id: 'o1',
+          kind: 'income',
+          date: '2026-12-01',
+          month: '2026-11',
+          amount: 100,
+          title: 'x'
+        }
+      ]
+    })
+
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.issues[0].path).toBe('операции → №1 → месяц')
+  })
+
   it('разрешает отрицательную корректировку', () => {
     const result = validateImport({
       version: 5,
@@ -142,6 +162,55 @@ describe('валидация импорта', () => {
     })
 
     expect(result.ok).toBe(true)
+  })
+
+  it('отклоняет отрицательный взнос цели', () => {
+    const result = validateImport({
+      version: 5,
+      accounts: [{ id: 'a', bank: 'Банк', kind: 'текущий', name: 'Счёт' }],
+      goals: [
+        {
+          id: 'g1',
+          name: 'Цель',
+          target: 100000,
+          accountId: 'a',
+          priority: 0,
+          rule: 'fixed',
+          fixedAmount: -1000
+        }
+      ]
+    })
+
+    expect(result.ok).toBe(false)
+  })
+
+  it('отклоняет процент минимума больше 100', () => {
+    const result = validateImport({
+      version: 5,
+      settings: { freeFloorPercent: 150 }
+    })
+
+    expect(result.ok).toBe(false)
+  })
+
+  it('проверяет ссылку цели на счёт без массива счетов', () => {
+    const result = validateImport({
+      version: 5,
+      goals: [
+        {
+          id: 'g1',
+          name: 'Цель',
+          target: 100000,
+          accountId: 'missing',
+          priority: 0,
+          rule: 'fixed'
+        }
+      ]
+    })
+
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.issues[0].path).toBe('цели → №1 → счёт')
   })
 
   it('проверяет ссылку цели на счёт', () => {
@@ -176,6 +245,73 @@ describe('валидация импорта', () => {
     if (result.ok) return
     expect(result.issues[0].path).toBe('источники дохода → №1 → день')
     expect(result.issues[0].message).toContain('максимум 31')
+  })
+
+  it('отклоняет месяц разового дохода, не совпадающий с датой', () => {
+    const result = validateImport({
+      version: 5,
+      incomes: [
+        {
+          id: 'i1',
+          title: 'Аванс',
+          amount: 5000,
+          day: 1,
+          date: '2026-12-01',
+          recurring: false,
+          month: '2026-11'
+        }
+      ]
+    })
+
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.issues[0].path).toBe('источники дохода → №1 → месяц')
+  })
+
+  it('отклоняет операцию со ссылкой на отсутствующую цель', () => {
+    const result = validateImport({
+      version: 5,
+      goals: [],
+      operations: [
+        {
+          id: 'o1',
+          kind: 'contribution',
+          date: '2026-12-01',
+          month: '2026-12',
+          amount: 100,
+          title: 'Взнос',
+          goalId: 'missing'
+        }
+      ]
+    })
+
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.issues[0].path).toBe('операции → №1 → цель')
+    expect(result.issues[0].message).toContain('missing')
+  })
+
+  it('отклоняет операцию со ссылкой на отсутствующий источник', () => {
+    const result = validateImport({
+      version: 5,
+      incomes: [],
+      operations: [
+        {
+          id: 'o1',
+          kind: 'income',
+          date: '2026-12-01',
+          month: '2026-12',
+          amount: 100,
+          title: 'Доход',
+          sourceId: 'missing'
+        }
+      ]
+    })
+
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.issues[0].path).toBe('операции → №1 → источник')
+    expect(result.issues[0].message).toContain('missing')
   })
 
   it('отклоняет неудачную операцию', () => {

@@ -158,16 +158,22 @@ export function Settings() {
     setDragId(null)
   }
 
-  const download = () => {
+  const createBackup = (remember: boolean) => {
     downloadFile(
       `finansy-backup-${todayISO()}.json`,
       exportJSON(),
       'application/json'
     )
-    markBackupDone()
-    setLastBackup(getLastBackupAt())
-    toast('Резервная копия сохранена')
+    if (remember) {
+      markBackupDone()
+      setLastBackup(getLastBackupAt())
+      toast('Резервная копия сохранена')
+    } else {
+      toast('Копия перед импортом сохранена')
+    }
   }
+
+  const download = () => createBackup(true)
 
   const downloadCSV = () => {
     downloadFile(csvFileName('operacii'), operationsToCSV(s), 'text/csv;charset=utf-8')
@@ -865,7 +871,7 @@ export function Settings() {
         pending={pendingImport}
         onCancel={() => setPendingImport(null)}
         onConfirm={confirmImport}
-        onBackup={download}
+        onBackup={() => createBackup(false)}
       />
     </div>
   )
@@ -922,9 +928,10 @@ function GoalEditSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing])
 
+  const effectiveTarget = rule === 'cushion' ? computedCushionTarget : target
+
   const save = () => {
-    const effectiveTarget = rule === 'cushion' ? computedCushionTarget : target
-    if (!name.trim() || effectiveTarget <= 0) return
+    if (!name.trim() || effectiveTarget <= 0 || !accountId) return
     const payload = {
       name: name.trim(),
       target: effectiveTarget,
@@ -953,7 +960,7 @@ function GoalEditSheet({
           variant="primary"
           className="h-12 w-full"
           onClick={save}
-          disabled={!name.trim() || (rule !== 'cushion' && target <= 0)}
+          disabled={!name.trim() || effectiveTarget <= 0 || !accountId}
         >
           {isNew ? 'Добавить цель' : 'Сохранить'}
         </Button>
@@ -1035,12 +1042,17 @@ function GoalEditSheet({
             <NumericInput value={fixedAmount} onChange={setFixedAmount} ariaLabel="Взнос в месяц" />
           </Field>
         )}
-        <Field label="Счёт">
+        <Field
+          label="Счёт"
+          hint={s.accounts.length === 0 ? 'Сначала добавьте счёт в разделе «Счета»' : undefined}
+        >
           <select
             className={inputCls}
             value={accountId}
             onChange={(e) => setAccountId(e.target.value)}
+            disabled={s.accounts.length === 0}
           >
+            {s.accounts.length === 0 && <option value="">Нет счетов</option>}
             {s.accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.bank} · {a.name}

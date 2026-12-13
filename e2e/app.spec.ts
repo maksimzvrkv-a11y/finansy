@@ -44,6 +44,39 @@ test('добавление «Лекарства 3 000» уменьшает св�
   await expect(page.getByText(/56\s*300\s*₽/).first()).toBeVisible()
 })
 
+test('разовый доход получает дату', async ({ page }) => {
+  await reset(page)
+  await page.getByRole('link', { name: 'Финансы' }).click()
+  await page.getByRole('button', { name: 'Источник' }).click()
+
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Название').fill('Аванс')
+  await dialog.getByLabel('Сумма дохода').fill('5000')
+  await dialog.getByRole('checkbox').uncheck()
+  await dialog.getByRole('button', { name: 'Добавить источник' }).click()
+
+  await page.waitForFunction(() => {
+    const raw = localStorage.getItem('finansy-store')
+    if (!raw) return false
+    const incomes = JSON.parse(raw).state.incomes as { title?: string }[]
+    return incomes.some((income) => income.title === 'Аванс')
+  })
+
+  const income = await page.evaluate(() => {
+    const raw = localStorage.getItem('finansy-store')
+    if (!raw) return null
+    const incomes = JSON.parse(raw).state.incomes as {
+      title?: string
+      date?: string
+      month?: string
+    }[]
+    return incomes.find((item) => item.title === 'Аванс') ?? null
+  })
+
+  expect(income?.date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  expect(income?.month).toMatch(/^\d{4}-\d{2}$/)
+})
+
 test('дата расхода следует за выбранным месяцем', async ({ page }) => {
   await reset(page)
   await page.getByRole('link', { name: 'Финансы' }).click()
@@ -148,6 +181,21 @@ test('можно начать с пустых данных', async ({ page }) =>
   await page.getByRole('button', { name: 'Начать с нуля' }).click()
   await page.getByRole('link', { name: 'Цели' }).click()
   await expect(page.getByText('Копилок пока нет')).toBeVisible()
+})
+
+test('без счетов цель не создаётся', async ({ page }) => {
+  await reset(page)
+  await page.getByRole('link', { name: 'Настройки' }).click()
+  page.on('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Начать с нуля' }).click()
+
+  await page.getByRole('button', { name: 'Цель', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Название').fill('Новая цель')
+  await dialog.getByLabel('Правило взноса').selectOption('cushion')
+
+  await expect(dialog.getByRole('button', { name: 'Добавить цель' })).toBeDisabled()
+  await expect(dialog.getByText('Сначала добавьте счёт')).toBeVisible()
 })
 
 test('новая подушка получает взнос 10 000', async ({ page }) => {

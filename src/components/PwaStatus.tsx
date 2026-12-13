@@ -10,7 +10,8 @@ export function PwaStatus() {
   const [hideReady, setHideReady] = useState(false)
   useSyncExternalStore(subscribeStorage, getStorageVersion, getStorageVersion)
   const storage = getStorageInfo()
-  const storageWarning = storage.mode === 'memory' || storage.degraded || storage.blocked
+  const storageWarning =
+    storage.ready && (storage.mode === 'memory' || storage.degraded || storage.blocked)
 
   const {
     needRefresh: [needRefresh],

@@ -253,7 +253,9 @@ export function incomeReconciliation(data: AppData, month: string): IncomeReconc
     const byId = receipts.filter((o) => o.sourceId === source.id)
     const matched = byId.length
       ? byId
-      : receipts.filter((o) => !o.sourceId && sameTitle(o.title, source.title))
+      : receipts.filter(
+          (o) => !o.sourceId && !used.has(o.id) && sameTitle(o.title, source.title)
+        )
     matched.forEach((o) => used.add(o.id))
     return {
       sourceId: source.id,

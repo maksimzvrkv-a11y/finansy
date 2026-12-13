@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { normalize, useStore } from './useStore'
 import type { Income, Operation } from '../types'
 
@@ -14,6 +14,7 @@ beforeEach(() => {
 
 afterEach(() => {
   useStore.setState(snapshot, true)
+  vi.unstubAllEnvs()
 })
 
 describe('счета', () => {
@@ -41,6 +42,20 @@ describe('счета', () => {
     useStore.getState().deleteAccount(added!.id)
 
     expect(useStore.getState().accounts.some((account) => account.id === added!.id)).toBe(false)
+  })
+
+  it('не создаёт цель на несуществующий счёт', () => {
+    const before = useStore.getState().goals.length
+    useStore.getState().addGoal({
+      name: 'Без счёта',
+      target: 100000,
+      openingSaved: 0,
+      accountId: 'missing',
+      rule: 'fixed',
+      fixedAmount: 1000
+    })
+
+    expect(useStore.getState().goals).toHaveLength(before)
   })
 
   it('не создаёт взнос или перевод на несуществующий счёт', () => {
@@ -132,6 +147,52 @@ describe('нормализация импорта', () => {
 
     expect(data.accounts.length).toBeGreaterThan(0)
     expect(data.incomes.length).toBeGreaterThan(0)
+  })
+
+  it('не подставляет демо-данные при пустом production-старте', () => {
+    vi.stubEnv('VITE_EMPTY_START', '1')
+    const data = normalize({})
+
+    expect(data.accounts).toHaveLength(0)
+    expect(data.goals).toHaveLength(0)
+    expect(data.operations).toHaveLength(0)
+  })
+
+  it('дополняет дату разового дохода из месяца', () => {
+    const data = normalize({
+      version: 5,
+      incomes: [
+        {
+          id: 'income-test',
+          title: 'Аванс',
+          amount: 1000,
+          day: 31,
+          recurring: false,
+          month: '2026-02'
+        }
+      ]
+    })
+
+    expect(data.incomes[0]).toMatchObject({ month: '2026-02', date: '2026-02-28' })
+  })
+
+  it('не падает при повреждённых массивах данных', () => {
+    const data = normalize({
+      version: 5,
+      accounts: [null],
+      incomes: [null],
+      expenses: [null],
+      goals: [null],
+      operations: [null],
+      freeLimits: [null]
+    } as unknown)
+
+    expect(data.accounts).toHaveLength(0)
+    expect(data.incomes).toHaveLength(0)
+    expect(data.expenses).toHaveLength(0)
+    expect(data.goals).toHaveLength(0)
+    expect(data.operations).toHaveLength(0)
+    expect(data.freeLimits).toHaveLength(0)
   })
 })
 

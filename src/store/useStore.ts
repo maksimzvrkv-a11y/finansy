@@ -118,7 +118,8 @@ interface Actions {
 export type Store = AppData & Actions
 
 export function normalize(input: unknown): AppData {
-  const seed = createSeed()
+  const seed =
+    import.meta.env.VITE_EMPTY_START === '1' ? createEmpty() : createSeed()
   if (!input || typeof input !== 'object') return seed
   const d = input as Partial<AppData> & {
     history?: { month: string; expenses: number }[]
@@ -127,7 +128,9 @@ export function normalize(input: unknown): AppData {
   const legacyVersion = typeof d.version === 'number' ? d.version : 0
   const currentMonth = d.settings?.month ?? monthKey()
 
-  let operations: Operation[] = Array.isArray(d.operations) ? [...d.operations] : []
+  let operations: Operation[] = Array.isArray(d.operations)
+    ? d.operations.filter((o): o is Operation => !!o && typeof o === 'object')
+    : []
 
   if (legacyVersion < 4) {
     const legacyExpenses = Array.isArray(d.expenses)
@@ -187,16 +190,18 @@ export function normalize(input: unknown): AppData {
     }
   }
 
-  const expenses = (Array.isArray(d.expenses) ? d.expenses : seed.expenses).map((e) => ({
-    id: e.id,
-    category: e.category,
-    plan: e.plan ?? 0,
-    mandatory: !!e.mandatory
-  }))
+  const expenses = (Array.isArray(d.expenses) ? d.expenses : seed.expenses)
+    .filter((e): e is Expense => !!e && typeof e === 'object')
+    .map((e) => ({
+      id: e.id,
+      category: e.category,
+      plan: e.plan ?? 0,
+      mandatory: !!e.mandatory
+    }))
 
-  const rawGoals = (Array.isArray(d.goals) ? d.goals : seed.goals) as (Goal & {
-    saved?: number
-  })[]
+  const rawGoals = (Array.isArray(d.goals) ? d.goals : seed.goals).filter(
+    (g): g is Goal & { saved?: number } => !!g && typeof g === 'object'
+  )
 
   const goals: Goal[] = rawGoals.map((g) => {
     const { saved: legacySaved, ...rest } = g
@@ -213,24 +218,45 @@ export function normalize(input: unknown): AppData {
     return { ...rest, openingSaved: (legacySaved ?? 0) - contributed }
   })
 
-  const accounts: Account[] = (Array.isArray(d.accounts) ? d.accounts : seed.accounts).map((a) => ({
-    ...a,
-    openingBalance:
-      typeof (a as Account).openingBalance === 'number' ? (a as Account).openingBalance : 0
-  }))
+  const accounts: Account[] = (Array.isArray(d.accounts) ? d.accounts : seed.accounts)
+    .filter((a): a is Account => !!a && typeof a === 'object')
+    .map((a) => ({
+      ...a,
+      openingBalance:
+        typeof (a as Account).openingBalance === 'number' ? (a as Account).openingBalance : 0
+    }))
 
-  const freeLimits: FreeLimit[] = (Array.isArray(d.freeLimits) ? d.freeLimits : []).map((l) => ({
-    id: l.id || uid('lim'),
-    category: String(l.category ?? 'Без категории').trim() || 'Без категории',
-    limit: Math.max(0, Math.round(Number(l.limit) || 0))
-  }))
+  const freeLimits: FreeLimit[] = (Array.isArray(d.freeLimits) ? d.freeLimits : [])
+    .filter((l): l is FreeLimit => !!l && typeof l === 'object')
+    .map((l) => ({
+      id: l.id || uid('lim'),
+      category: String(l.category ?? 'Без категории').trim() || 'Без категории',
+      limit: Math.max(0, Math.round(Number(l.limit) || 0))
+    }))
 
   const accent =
     (['blue', 'pink', 'green', 'violet', 'amber'] as const).find(
       (value) => value === d.settings?.accent
     ) ?? seed.settings.accent
 
-  const incomes: Income[] = Array.isArray(d.incomes) ? d.incomes : seed.incomes
+  const incomes: Income[] = (Array.isArray(d.incomes) ? d.incomes : seed.incomes)
+    .filter((income): income is Income => !!income && typeof income === 'object')
+    .map((income) => {
+      if (income.recurring) return income
+      const month = income.month ?? income.date?.slice(0, 7)
+      if (!month) return income
+      const lastDay = new Date(
+        Number(month.slice(0, 4)),
+        Number(month.slice(5, 7)),
+        0
+      ).getDate()
+      const day = Math.min(Math.max(1, Number(income.day) || 1), lastDay)
+      return {
+        ...income,
+        month,
+        date: income.date ?? `${month}-${String(day).padStart(2, '0')}`
+      }
+    })
   const goalIds = new Set(goals.map((g) => g.id))
   const sourceIds = new Set(incomes.map((i) => i.id))
   const sanitizedOperations = operations.map((o) => ({
@@ -377,11 +403,20 @@ export const useStore = create<Store>()(
 
       addGoal: (input) =>
         set((s) => {
+          if (!s.accounts.some((account) => account.id === input.accountId)) return {}
           const maxPriority = s.goals.reduce((m, g) => Math.max(m, g.priority), -1)
           return { goals: [...s.goals, { id: uid('goal'), priority: maxPriority + 1, ...input }] }
         }),
       updateGoal: (id, patch) =>
-        set((s) => ({ goals: s.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)) })),
+        set((s) => {
+          if (
+            patch.accountId !== undefined &&
+            !s.accounts.some((account) => account.id === patch.accountId)
+          ) {
+            return {}
+          }
+          return { goals: s.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)) }
+        }),
       deleteGoal: (id) =>
         set((s) => ({
           goals: s.goals.filter((g) => g.id !== id),

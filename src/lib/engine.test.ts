@@ -626,6 +626,30 @@ describe('сверка дохода', () => {
     expect(recon.needsAdjustment).toBe(true)
     expect(recon.rows[0].actual).toBe(140000)
   })
+
+  it('не учитывает одно поступление дважды при одинаковых названиях', () => {
+    const data = make({
+      incomes: [
+        { ...salary, id: 'i1' },
+        { ...salary, id: 'i2' }
+      ],
+      operations: [
+        {
+          id: 'inc-op',
+          kind: 'income',
+          date: `${MONTH}-10`,
+          month: MONTH,
+          amount: 100000,
+          title: 'Зарплата'
+        }
+      ]
+    })
+
+    const recon = incomeReconciliation(data, MONTH)
+    const rowsTotal = recon.rows.reduce((s, r) => s + r.actual, 0)
+    expect(rowsTotal).toBe(recon.actual)
+    expect(rowsTotal).toBe(100000)
+  })
 })
 
 describe('напоминания', () => {

@@ -44,6 +44,15 @@ const incomeSchema = z
     month: monthString.optional()
   })
   .passthrough()
+  .superRefine((value, ctx) => {
+    if (!value.recurring && value.date && value.month && value.month !== value.date.slice(0, 7)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['month'],
+        message: 'не совпадает с датой'
+      })
+    }
+  })
 
 const expenseSchema = z
   .object({
@@ -62,11 +71,11 @@ const goalSchema = z
     openingSaved: money.optional(),
     saved: money.optional(),
     deadline: dateString.optional(),
-    accountId: z.string(),
+    accountId: z.string().min(1),
     priority: money,
     rule: z.enum(['cushion', 'apartment', 'byDeadline', 'fixed']),
-    fixedAmount: money.optional(),
-    cushionMonths: money.optional(),
+    fixedAmount: nonNegative.optional(),
+    cushionMonths: nonNegative.optional(),
     note: z.string().optional()
   })
   .passthrough()
@@ -99,6 +108,13 @@ const operationSchema = z
         message: 'сумма не может быть отрицательной'
       })
     }
+    if (value.month !== value.date.slice(0, 7)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['month'],
+        message: 'не совпадает с датой'
+      })
+    }
   })
 
 const freeLimitSchema = z
@@ -115,13 +131,13 @@ const settingsSchema = z
     theme: z.enum(['light', 'dark']),
     accent: z.enum(['blue', 'pink', 'green', 'violet', 'amber']),
     freeFloorMode: z.enum(['percent', 'amount']),
-    freeFloorPercent: money,
-    freeFloorAmount: money,
-    avgMonths: money,
-    cushionMultiplier: money,
-    cushionMinMonths: money,
+    freeFloorPercent: money.min(0).max(100),
+    freeFloorAmount: nonNegative,
+    avgMonths: nonNegative,
+    cushionMultiplier: nonNegative,
+    cushionMinMonths: nonNegative,
     remindersEnabled: z.boolean(),
-    reminderDays: money
+    reminderDays: nonNegative
   })
   .partial()
   .passthrough()
@@ -248,19 +264,20 @@ function duplicateIssues(data: unknown): ImportIssue[] {
   return issues.slice(0, 12)
 }
 
-function referenceIssues(data: unknown): ImportIssue[] {
-  const accounts = (data as { accounts?: unknown }).accounts
-  if (!Array.isArray(accounts)) return []
-
-  const accountIds = new Set(
-    accounts
-      .map((account) =>
-        account && typeof account === 'object'
-          ? (account as Record<string, unknown>).id
-          : undefined
+function idSet(value: unknown): Set<string> {
+  return new Set(
+    (Array.isArray(value) ? value : [])
+      .map((item) =>
+        item && typeof item === 'object' ? (item as Record<string, unknown>).id : undefined
       )
       .filter((id): id is string => typeof id === 'string' && id.length > 0)
   )
+}
+
+function referenceIssues(data: unknown): ImportIssue[] {
+  const accountIds = idSet((data as { accounts?: unknown }).accounts)
+  const goalIds = idSet((data as { goals?: unknown }).goals)
+  const incomeIds = idSet((data as { incomes?: unknown }).incomes)
 
   const issues: ImportIssue[] = []
 
@@ -295,6 +312,20 @@ function referenceIssues(data: unknown): ImportIssue[] {
             message: `счёт «${accountId}» не найден`
           })
         }
+      }
+      const goalId = record.goalId
+      if (typeof goalId === 'string' && goalId && !goalIds.has(goalId)) {
+        issues.push({
+          path: `операции → №${index + 1} → цель`,
+          message: `цель «${goalId}» не найдена`
+        })
+      }
+      const sourceId = record.sourceId
+      if (typeof sourceId === 'string' && sourceId && !incomeIds.has(sourceId)) {
+        issues.push({
+          path: `операции → №${index + 1} → источник`,
+          message: `источник «${sourceId}» не найден`
+        })
       }
     })
   }

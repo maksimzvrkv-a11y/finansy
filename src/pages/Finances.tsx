@@ -1156,13 +1156,20 @@ function SourceSheet({
       )
       if (!confirmed) return
     }
+    const targetMonth = income?.month ?? income?.date?.slice(0, 7) ?? month
+    const lastDay = new Date(
+      Number(targetMonth.slice(0, 4)),
+      Number(targetMonth.slice(5, 7)),
+      0
+    ).getDate()
+    const sourceDate = `${targetMonth}-${String(Math.min(day, lastDay)).padStart(2, '0')}`
     const payload = {
       title: nextTitle,
       amount,
       day,
       recurring,
-      month: recurring ? undefined : income?.month ?? month,
-      date: recurring ? undefined : income?.date
+      month: recurring ? undefined : targetMonth,
+      date: recurring ? undefined : sourceDate
     }
     if (isNew) addIncome(payload)
     else if (income) updateIncome(income.id, payload)
