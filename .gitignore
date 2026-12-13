@@ -1,0 +1,30 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+finansy-dist.zip
+
+# tests and reports
+test-results/
+playwright-report/
+coverage/
+
+# local environment
+.env
+.env.*
+*.local
+*.log
+
+# editor and OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# local tool sessions
+.gigatool/
+.multitool/
+
+# internal project documents
+ТЗ.md
+что надо исправить до релиза.md

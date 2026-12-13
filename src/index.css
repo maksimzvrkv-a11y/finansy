@@ -1,0 +1,174 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --surface-2: #f0f3f7;
+  --line: #e2e7ee;
+  --text: #141a24;
+  --text-soft: #4a5260;
+  --text-faint: #626b78;
+  --accent: #2458d8;
+  --accent-soft: #e8eefc;
+  --accent-strong: #1b45ad;
+  --accent-on: #ffffff;
+  --ok: #127a44;
+  --ok-soft: #e5f4eb;
+  --warn: #8a5700;
+  --warn-soft: #fbf0da;
+  --bad: #b42318;
+  --bad-soft: #fbe9e7;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0e131c;
+  --surface: #161d29;
+  --surface-2: #1d2532;
+  --line: #29323f;
+  --text: #eef2f8;
+  --text-soft: #b3bcc9;
+  --text-faint: #8a94a3;
+  --accent: #6f9bff;
+  --accent-soft: #1c2a4a;
+  --accent-strong: #93b4ff;
+  --accent-on: #0e131c;
+  --ok: #56c98a;
+  --ok-soft: #14301f;
+  --warn: #e0a63e;
+  --warn-soft: #33260f;
+  --bad: #f08a80;
+  --bad-soft: #3a1714;
+  color-scheme: dark;
+}
+
+:root[data-accent='pink'] {
+  --accent: #c2185b;
+  --accent-soft: #fde8f1;
+  --accent-strong: #96114a;
+}
+
+:root[data-accent='green'] {
+  --accent: #0b7a4b;
+  --accent-soft: #e3f5ec;
+  --accent-strong: #075c38;
+}
+
+:root[data-accent='violet'] {
+  --accent: #6b3fd4;
+  --accent-soft: #eee9fd;
+  --accent-strong: #4f2ba6;
+}
+
+:root[data-accent='amber'] {
+  --accent: #b45309;
+  --accent-soft: #fdf0e3;
+  --accent-strong: #8f3f06;
+}
+
+.dark[data-accent='pink'] {
+  --accent: #ff9ec4;
+  --accent-soft: #3b1a2b;
+  --accent-strong: #ffc2d8;
+}
+
+.dark[data-accent='green'] {
+  --accent: #6fd3a2;
+  --accent-soft: #123326;
+  --accent-strong: #9be3bd;
+}
+
+.dark[data-accent='violet'] {
+  --accent: #b79cff;
+  --accent-soft: #2a2147;
+  --accent-strong: #d0c1ff;
+}
+
+.dark[data-accent='amber'] {
+  --accent: #f2c14e;
+  --accent-soft: #3a2a12;
+  --accent-strong: #ffd98a;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+button {
+  font: inherit;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.sheet-enter {
+  animation: sheet-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.fade-in {
+  animation: fade-in 0.18s ease-out;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-enter,
+  .fade-in {
+    animation: none;
+  }
+}
