@@ -699,18 +699,20 @@ export function Settings() {
                 e.target.value = ''
               }}
             />
-            <Button
-              variant="danger"
-              className="w-full justify-start"
-              onClick={() => {
-                if (window.confirm('Сбросить все данные к демо-набору?')) {
-                  s.resetData()
-                  toast('Данные сброшены')
-                }
-              }}
-            >
-              <IconTrash size={16} /> Вернуть демо-данные
-            </Button>
+            {import.meta.env.VITE_EMPTY_START !== '1' && (
+              <Button
+                variant="danger"
+                className="w-full justify-start"
+                onClick={() => {
+                  if (window.confirm('Сбросить все данные к демо-набору?')) {
+                    s.resetData()
+                    toast('Данные сброшены')
+                  }
+                }}
+              >
+                <IconTrash size={16} /> Вернуть демо-данные
+              </Button>
+            )}
             <Button
               variant="danger"
               className="w-full justify-start"

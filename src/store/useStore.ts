@@ -11,6 +11,9 @@ import type {
   Settings
 } from '../types'
 import { createEmpty, createSeed, SCHEMA_VERSION } from '../data/seed'
+
+const initialData =
+  import.meta.env.VITE_EMPTY_START === '1' ? createEmpty() : createSeed()
 import {
   computePlan,
   defaultSourceAccountId,
@@ -251,7 +254,7 @@ export function normalize(input: unknown): AppData {
 export const useStore = create<Store>()(
   persist(
     (set) => ({
-      ...createSeed(),
+      ...initialData,
 
       setMonth: (month) => set((s) => ({ settings: { ...s.settings, month } })),
       setTheme: (theme) => set((s) => ({ settings: { ...s.settings, theme } })),
