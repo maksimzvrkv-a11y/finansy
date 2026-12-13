@@ -109,6 +109,16 @@ export function Settings() {
   const [lastBackup, setLastBackup] = useState<string | null>(() => getLastBackupAt())
   const backup = backupStatusAt(lastBackup)
 
+  useEffect(() => {
+    const refresh = () => setPermission(notificationSupport())
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
+
   const ordered = [...s.goals].sort((a, b) => a.priority - b.priority)
   const plan = computePlan(s, s.settings.month)
   const plannedById = new Map(

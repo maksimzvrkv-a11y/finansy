@@ -82,8 +82,12 @@ export async function showLocalNotification(reminder: Reminder): Promise<boolean
     if ('serviceWorker' in navigator) {
       const registration = await navigator.serviceWorker.getRegistration()
       if (registration) {
-        await registration.showNotification(reminder.title, options)
-        return true
+        try {
+          await registration.showNotification(reminder.title, options)
+          return true
+        } catch {
+          /* попробуем обычное уведомление */
+        }
       }
     }
     new Notification(reminder.title, options)
