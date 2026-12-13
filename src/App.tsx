@@ -42,13 +42,11 @@ export function App() {
   useEffect(() => {
     const root = document.documentElement
     root.classList.toggle('dark', theme === 'dark')
+    root.dataset.accent = accent
     const meta = document.querySelector('meta[name="theme-color"]')
-    meta?.setAttribute('content', theme === 'dark' ? '#0e131c' : '#f5f7fa')
-  }, [theme])
-
-  useEffect(() => {
-    document.documentElement.dataset.accent = accent
-  }, [accent])
+    const bg = getComputedStyle(root).getPropertyValue('--bg').trim()
+    meta?.setAttribute('content', bg || (theme === 'dark' ? '#0e131c' : '#f5f7fa'))
+  }, [theme, accent])
 
   useEffect(() => {
     if (!hydrated) return

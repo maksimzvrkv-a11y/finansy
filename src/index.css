@@ -4,6 +4,7 @@
 
 :root {
   --bg: #f5f7fa;
+  --bg-glow: #e8eefc;
   --surface: #ffffff;
   --surface-2: #f0f3f7;
   --line: #e2e7ee;
@@ -25,6 +26,7 @@
 
 .dark {
   --bg: #0e131c;
+  --bg-glow: #1c2a4a;
   --surface: #161d29;
   --surface-2: #1d2532;
   --line: #29323f;
@@ -45,48 +47,88 @@
 }
 
 :root[data-accent='pink'] {
+  --bg: #fbf3f7;
+  --bg-glow: #fde8f1;
+  --surface: #fffbfd;
+  --surface-2: #f7edf3;
+  --line: #ecdbe5;
   --accent: #c2185b;
   --accent-soft: #fde8f1;
   --accent-strong: #96114a;
 }
 
 :root[data-accent='green'] {
+  --bg: #f2f8f4;
+  --bg-glow: #e3f5ec;
+  --surface: #fbfefc;
+  --surface-2: #eef6f1;
+  --line: #dbe9e1;
   --accent: #0b7a4b;
   --accent-soft: #e3f5ec;
   --accent-strong: #075c38;
 }
 
 :root[data-accent='violet'] {
+  --bg: #f6f3fb;
+  --bg-glow: #eee9fd;
+  --surface: #fdfbff;
+  --surface-2: #f2eef9;
+  --line: #e4dcf0;
   --accent: #6b3fd4;
   --accent-soft: #eee9fd;
   --accent-strong: #4f2ba6;
 }
 
 :root[data-accent='amber'] {
+  --bg: #fdf8f1;
+  --bg-glow: #fdf0e3;
+  --surface: #fffdfa;
+  --surface-2: #f8f1e7;
+  --line: #ecdfcf;
   --accent: #b45309;
   --accent-soft: #fdf0e3;
   --accent-strong: #8f3f06;
 }
 
 .dark[data-accent='pink'] {
+  --bg: #1a1016;
+  --bg-glow: #3b1a2b;
+  --surface: #21151d;
+  --surface-2: #2a1b24;
+  --line: #3b2834;
   --accent: #ff9ec4;
   --accent-soft: #3b1a2b;
   --accent-strong: #ffc2d8;
 }
 
 .dark[data-accent='green'] {
+  --bg: #0d1713;
+  --bg-glow: #123326;
+  --surface: #12201a;
+  --surface-2: #192a22;
+  --line: #263c31;
   --accent: #6fd3a2;
   --accent-soft: #123326;
   --accent-strong: #9be3bd;
 }
 
 .dark[data-accent='violet'] {
+  --bg: #130f1e;
+  --bg-glow: #2a2147;
+  --surface: #1a1528;
+  --surface-2: #221c31;
+  --line: #342a47;
   --accent: #b79cff;
   --accent-soft: #2a2147;
   --accent-strong: #d0c1ff;
 }
 
 .dark[data-accent='amber'] {
+  --bg: #18130c;
+  --bg-glow: #3a2a12;
+  --surface: #201a12;
+  --surface-2: #292116;
+  --line: #3d3120;
   --accent: #f2c14e;
   --accent-soft: #3a2a12;
   --accent-strong: #ffd98a;
@@ -104,7 +146,9 @@ body,
 
 body {
   margin: 0;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image: radial-gradient(110% 420px at 50% 0%, var(--bg-glow), transparent 72%);
+  background-repeat: no-repeat;
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;

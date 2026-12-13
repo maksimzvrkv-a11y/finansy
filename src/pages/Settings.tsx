@@ -59,12 +59,19 @@ import { SCHEMA_VERSION } from '../data/seed'
 const inputCls =
   'h-11 w-full rounded-xl border border-line bg-surface2 px-3 text-[16px] text-ink outline-none focus:border-accent'
 
-const ACCENT_OPTIONS: { value: Accent; label: string; light: string; dark: string }[] = [
-  { value: 'blue', label: 'Синий', light: '#2458d8', dark: '#6f9bff' },
-  { value: 'pink', label: 'Розовый', light: '#c2185b', dark: '#ff9ec4' },
-  { value: 'green', label: 'Зелёный', light: '#0b7a4b', dark: '#6fd3a2' },
-  { value: 'violet', label: 'Фиолетовый', light: '#6b3fd4', dark: '#b79cff' },
-  { value: 'amber', label: 'Янтарный', light: '#b45309', dark: '#f2c14e' }
+const ACCENT_OPTIONS: {
+  value: Accent
+  label: string
+  light: string
+  dark: string
+  lightBg: string
+  darkBg: string
+}[] = [
+  { value: 'blue', label: 'Синий', light: '#2458d8', dark: '#6f9bff', lightBg: '#f5f7fa', darkBg: '#0e131c' },
+  { value: 'pink', label: 'Розовый', light: '#c2185b', dark: '#ff9ec4', lightBg: '#fbf3f7', darkBg: '#1a1016' },
+  { value: 'green', label: 'Зелёный', light: '#0b7a4b', dark: '#6fd3a2', lightBg: '#f2f8f4', darkBg: '#0d1713' },
+  { value: 'violet', label: 'Фиолетовый', light: '#6b3fd4', dark: '#b79cff', lightBg: '#f6f3fb', darkBg: '#130f1e' },
+  { value: 'amber', label: 'Янтарный', light: '#b45309', dark: '#f2c14e', lightBg: '#fdf8f1', darkBg: '#18130c' }
 ]
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -202,7 +209,7 @@ export function Settings() {
       </header>
 
       <Card className="p-4">
-        <SectionTitle title="Внешний вид" subtitle="Светлая или тёмная основа" />
+        <SectionTitle title="Внешний вид" subtitle="Светлая или тёмная основа и цвет фона" />
         <Segmented
           value={s.settings.theme}
           options={[
@@ -233,18 +240,26 @@ export function Settings() {
               >
                 <span
                   aria-hidden="true"
-                  className="h-4 w-4 shrink-0 rounded-full ring-1 ring-black/10"
+                  className="relative h-5 w-5 shrink-0 rounded-full ring-1 ring-black/10"
                   style={{
-                    background: s.settings.theme === 'dark' ? option.dark : option.light
+                    background:
+                      s.settings.theme === 'dark' ? option.darkBg : option.lightBg
                   }}
-                />
+                >
+                  <span
+                    className="absolute inset-[5px] rounded-full"
+                    style={{
+                      background: s.settings.theme === 'dark' ? option.dark : option.light
+                    }}
+                  />
+                </span>
                 <span>{option.label}</span>
               </button>
             )
           })}
         </div>
         <p className="mt-2 text-[11px] leading-snug text-ink-faint">
-          Акцент применяется к кнопкам, выделению и переключателям.
+          Меняет акцент, фон и поверхности приложения.
         </p>
       </Card>
 
