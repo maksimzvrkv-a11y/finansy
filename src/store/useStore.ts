@@ -7,6 +7,7 @@ import type {
   FreeLimit,
   Goal,
   Income,
+  MonthlyRolloverResult,
   Operation,
   Settings
 } from '../types'
@@ -26,7 +27,7 @@ import {
   interestAccrualMonths,
   monthlyInterest
 } from '../lib/engine'
-import { monthKey, prevMonth, todayISO } from '../lib/dates'
+import { monthKey, nextMonth, prevMonth, todayISO } from '../lib/dates'
 import { createAppStorage } from '../lib/storage'
 
 function uid(prefix: string): string {
@@ -117,6 +118,7 @@ interface Actions {
   updateFreeLimit: (id: string, patch: Partial<FreeLimit>) => void
   deleteFreeLimit: (id: string) => void
   applyActualIncome: (month: string) => number
+  rolloverMonth: () => MonthlyRolloverResult
 
   importData: (data: AppData) => void
   resetData: () => void
@@ -687,6 +689,106 @@ export const useStore = create<Store>()(
           return { incomes }
         })
         return changed
+      },
+
+      rolloverMonth: () => {
+        let result: MonthlyRolloverResult = {
+          month: '',
+          addedIncomes: [],
+          addedExpenses: [],
+          skippedIncomes: [],
+          skippedExpenses: []
+        }
+        set((s) => {
+          const target = nextMonth(s.settings.month)
+          const current = s.settings.month
+          const sourceAccountFor = (incomeId: string): string | undefined => {
+            const op = s.operations.find(
+              (o) =>
+                o.month === current && o.kind === 'income' && o.sourceId === incomeId
+            )
+            return op?.toAccountId
+          }
+          const categoryAccountFor = (category: string): string | undefined => {
+            const op = s.operations.find(
+              (o) =>
+                o.month === current &&
+                o.kind === 'expense' &&
+                (o.category ?? o.title) === category
+            )
+            return op?.fromAccountId
+          }
+          const addedIncomes: string[] = []
+          const skippedIncomes: string[] = []
+          const addedExpenses: string[] = []
+          const skippedExpenses: string[] = []
+          const operations = [...s.operations]
+          const existingMandatory = new Set(
+            s.operations
+              .filter(
+                (o) =>
+                  o.month === target && o.kind === 'expense' && o.mandatory && o.category
+              )
+              .map((o) => o.category!)
+          )
+
+          s.incomes.forEach((income) => {
+            if (!income.recurring) return
+            const date = `${target}-${String(Math.min(income.day, 28)).padStart(2, '0')}`
+            const exists = s.operations.some(
+              (o) => o.month === target && o.kind === 'income' && o.sourceId === income.id
+            )
+            if (exists) {
+              skippedIncomes.push(income.title)
+              return
+            }
+            operations.push({
+              id: uid('op'),
+              kind: 'income',
+              date,
+              month: target,
+              amount: income.amount,
+              title: income.title,
+              sourceId: income.id,
+              toAccountId: sourceAccountFor(income.id) ?? defaultSourceAccountId(s)
+            })
+            addedIncomes.push(income.title)
+          })
+
+          s.expenses.forEach((expense) => {
+            if (!expense.mandatory) return
+            if (existingMandatory.has(expense.category)) {
+              skippedExpenses.push(expense.category)
+              return
+            }
+            operations.push({
+              id: uid('op'),
+              kind: 'expense',
+              date: `${target}-05`,
+              month: target,
+              amount: expense.plan,
+              title: expense.category,
+              category: expense.category,
+              mandatory: true,
+              fromAccountId: categoryAccountFor(expense.category) ?? defaultSourceAccountId(s),
+              auto: true
+            })
+            addedExpenses.push(expense.category)
+          })
+
+          result = {
+            month: target,
+            addedIncomes,
+            addedExpenses,
+            skippedIncomes,
+            skippedExpenses
+          }
+          return {
+            operations,
+            settings: { ...s.settings, month: target }
+          }
+        })
+        return result
       },
 
       importData: (data) => set(normalize(data)),

@@ -19,7 +19,7 @@ import {
   reconcileAccounts,
   transfers
 } from '../lib/engine'
-import { formatDate, monthKey, todayISO } from '../lib/dates'
+import { formatDate, monthKey, monthLabel, nextMonth, todayISO } from '../lib/dates'
 import { operationsToCSV, csvFileName } from '../lib/csv'
 import { downloadFile } from '../lib/download'
 import { num, plural, rub } from '../lib/format'
@@ -157,6 +157,31 @@ export function Finances() {
         </div>
         <MonthSwitcher month={month} onChange={s.setMonth} compact />
       </header>
+
+      <Button
+        variant="secondary"
+        className="h-11 w-full"
+        onClick={() => {
+          const next = nextMonth(month)
+          const confirmed = window.confirm(
+            `Перейти на ${monthLabel(next)}? Повторяющиеся доходы и обязательные расходы будут добавлены операциями в новый месяц. Текущий месяц не изменится.`
+          )
+          if (!confirmed) return
+          const res = s.rolloverMonth()
+          const parts: string[] = []
+          if (res.addedIncomes.length) parts.push(`доходы: ${res.addedIncomes.join(', ')}`)
+          if (res.addedExpenses.length) parts.push(`расходы: ${res.addedExpenses.join(', ')}`)
+          toast(
+            res.month
+              ? parts.length
+                ? `Перенос: ${parts.join(' · ')}`
+                : 'В целевом месяце уже есть все операции'
+              : 'Перенос не выполнен'
+          )
+        }}
+      >
+        Перейти на следующий месяц
+      </Button>
 
       <div className="flex flex-wrap gap-1.5">
         {(

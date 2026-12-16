@@ -223,3 +223,99 @@ describe('удаление цели', () => {
     expect(after.operations.find((o) => o.id === operation.id)?.goalId).toBeUndefined()
   })
 })
+
+describe('перенос на следующий месяц', () => {
+  const monthBefore = (current: string) => {
+    const [y, m] = current.split('-').map(Number)
+    const d = new Date(Date.UTC(y, m, 1))
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+  }
+
+  it('добавляет доходы и расходы в новый месяц, не трогая текущий', () => {
+    const before = useStore.getState()
+    const current = before.settings.month
+    const next = monthBefore(current)
+    const opsBefore = [...before.operations]
+
+    const res = useStore.getState().rolloverMonth()
+    const after = useStore.getState()
+
+    expect(res.month).toBe(next)
+    expect(after.settings.month).toBe(next)
+
+    const oldOps = after.operations.filter((o) => o.month === current)
+    expect(oldOps.map((o) => o.id).sort()).toEqual(opsBefore.filter((o) => o.month === current).map((o) => o.id).sort())
+
+    const newMonthOps = after.operations.filter((o) => o.month === next)
+    expect(newMonthOps.some((o) => o.kind === 'income' && o.sourceId === 'inc-salary')).toBe(true)
+    expect(newMonthOps.some((o) => o.kind === 'expense' && o.mandatory && o.category === 'Связь и тариф')).toBe(true)
+    expect(res.addedIncomes).toContain('Зарплата')
+    expect(res.addedExpenses.length).toBeGreaterThan(0)
+  })
+
+  it('не дублирует доходы и расходы, уже существующие в целевом месяце', () => {
+    const before = useStore.getState()
+    const current = before.settings.month
+    const next = monthBefore(current)
+
+    useStore.setState({
+      operations: [
+        ...before.operations,
+        {
+          id: 'existing-salary-next',
+          kind: 'income',
+          date: `${next}-10`,
+          month: next,
+          amount: 150000,
+          title: 'Зарплата',
+          sourceId: 'inc-salary',
+          toAccountId: 'acc-tbank-current'
+        },
+        {
+          id: 'existing-phone-next',
+          kind: 'expense',
+          date: `${next}-03`,
+          month: next,
+          amount: 1200,
+          title: 'Связь и тариф',
+          category: 'Связь и тариф',
+          mandatory: true,
+          fromAccountId: 'acc-tbank-current'
+        }
+      ]
+    })
+
+    const res = useStore.getState().rolloverMonth()
+    const after = useStore.getState()
+    const nextOps = after.operations.filter((o) => o.month === next)
+
+    expect(nextOps.filter((o) => o.kind === 'income' && o.sourceId === 'inc-salary')).toHaveLength(1)
+    expect(res.skippedIncomes).toContain('Зарплата')
+    expect(nextOps.filter((o) => o.kind === 'expense' && o.category === 'Связь и тариф')).toHaveLength(1)
+    expect(res.skippedExpenses).toContain('Связь и тариф')
+  })
+
+  it('не переносит разовые доходы', () => {
+    const before = useStore.getState()
+    useStore.setState({
+      incomes: [
+        ...before.incomes,
+        {
+          id: 'income-once',
+          title: 'Аванс',
+          amount: 5000,
+          day: 15,
+          recurring: false,
+          month: before.settings.month,
+          date: `${before.settings.month}-15`
+        }
+      ]
+    })
+
+    const res = useStore.getState().rolloverMonth()
+    const after = useStore.getState()
+
+    expect(res.addedIncomes).not.toContain('Аванс')
+    expect(after.operations.some((o) => o.kind === 'income' && o.sourceId === 'income-once')).toBe(false)
+  })
+})

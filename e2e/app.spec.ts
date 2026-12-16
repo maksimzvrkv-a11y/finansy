@@ -80,7 +80,7 @@ test('разовый доход получает дату', async ({ page }) => 
 test('дата расхода следует за выбранным месяцем', async ({ page }) => {
   await reset(page)
   await page.getByRole('link', { name: 'Финансы' }).click()
-  await page.getByRole('button', { name: 'Следующий месяц' }).click()
+  await page.getByLabel('Следующий месяц').click()
 
   const next = new Date()
   next.setDate(1)
@@ -480,6 +480,63 @@ test('миграция v4 и корректировка накоплений', a
   await page.getByRole('button', { name: 'История' }).click()
   await expect(page.getByText('Корректировка').first()).toBeVisible()
   await expect(page.getByText(/\+5\s*000\s*₽/).first()).toBeVisible()
+})
+
+test('перенос на следующий месяц добавляет операции в новый месяц и не трогает текущий', async ({
+  page
+}) => {
+  await reset(page)
+
+  const currentData = await page.evaluate(() => {
+    const raw = localStorage.getItem('finansy-store')
+    return raw ? (JSON.parse(raw).state as { settings?: { month?: string } }) : null
+  })
+  const current = currentData?.settings?.month ?? ''
+  const [y, m] = current.split('-').map(Number)
+  const d = new Date(Date.UTC(y, m, 1))
+  const next = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+
+  await page.getByRole('link', { name: 'Финансы' }).click()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Перейти на следующий месяц' }).click()
+
+  await expect(page.getByText('Перенос:')).toBeVisible()
+
+  const ops = await page.evaluate(
+    ([current, next]) => {
+      const raw = localStorage.getItem('finansy-store')
+      if (!raw) return null
+      const state = JSON.parse(raw).state as {
+        settings?: { month?: string }
+        operations?: { month?: string; kind?: string; sourceId?: string; category?: string }[]
+      }
+      return {
+        currentMonth: state.settings?.month,
+        currentCount: state.operations?.filter((o) => o.month === current).length ?? 0,
+        nextIncome: state.operations?.filter(
+          (o) => o.month === next && o.kind === 'income' && o.sourceId === 'inc-salary'
+        ).length ?? 0,
+        nextExpense: state.operations?.filter(
+          (o) => o.month === next && o.kind === 'expense' && o.category === 'Связь и тариф'
+        ).length ?? 0
+      }
+    },
+    [current, next]
+  )
+
+  expect(ops).not.toBeNull()
+  expect(ops!.currentMonth).toBe(next)
+  expect(ops!.currentCount).toBeGreaterThan(0)
+  expect(ops!.nextIncome).toBe(1)
+  expect(ops!.nextExpense).toBe(1)
+})
+
+test('вклад показывает прогноз достижения цели', async ({ page }) => {
+  await reset(page)
+  await page.getByRole('link', { name: 'Цели' }).click()
+
+  await expect(page.getByText('Квартира')).toBeVisible()
+  await expect(page.getByText(/Прогноз/).first()).toBeVisible()
 })
 
 test('все экраны помещаются в 360 px', async ({ page }) => {

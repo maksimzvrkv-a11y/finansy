@@ -10,6 +10,7 @@ import {
   computePlan,
   desiredContribution,
   getAccount,
+  goalForecast,
   goalRuleLabel,
   goalTarget,
   goalProgressPct,
@@ -21,8 +22,9 @@ import {
   projectedInterest,
   travelStats
 } from '../lib/engine'
+import type { GoalForecast } from '../lib/engine'
 import { daysUntil, formatDate, monthReference } from '../lib/dates'
-import { daysWord, num, rub } from '../lib/format'
+import { daysWord, monthsPhrase, num, rub } from '../lib/format'
 import type { Goal } from '../types'
 import {
   Badge,
@@ -35,7 +37,7 @@ import {
   cx
 } from '../components/ui'
 import { NumericInput } from '../components/NumericInput'
-import { IconPlus } from '../components/icons'
+import { IconAlert, IconCheck, IconPlus } from '../components/icons'
 
 function TrafficLight({ status }: { status: 'green' | 'yellow' | 'red' }) {
   const order = ['green', 'yellow', 'red'] as const
@@ -240,6 +242,7 @@ function CushionCard({ goal, onTopUp }: { goal: Goal; onTopUp: () => void }) {
   const pct = goalProgressPct(saved, target)
   const monthly = desiredContribution(s, goal)
   const atMin = coveredMonths >= s.settings.cushionMinMonths
+  const forecast = goalForecast(s, goal, s.settings.month)
 
   return (
     <Card className="p-4">
@@ -283,6 +286,7 @@ function CushionCard({ goal, onTopUp }: { goal: Goal; onTopUp: () => void }) {
         <span className="text-[12px] text-ink-soft">Взнос в месяц</span>
         <span className="tnum text-[14px] font-semibold text-ink">{rub(monthly)}</span>
       </div>
+      {forecast && !forecast.achieved && <ForecastRow forecast={forecast} />}
       {pct >= 100 && (
         <p className="mt-2 rounded-xl bg-ok-soft px-3 py-2 text-[11px] leading-snug text-ok">
           Цель достигнута. Перенаправьте взнос на другую цель или в свободные деньги.
@@ -314,6 +318,7 @@ function ApartmentCard({ goal, onTopUp }: { goal: Goal; onTopUp: () => void }) {
   const accruedNow = account
     ? hasInterestOperation(s, account.id, s.settings.month)
     : false
+  const apartmentForecast = goalForecast(s, goal, s.settings.month)
 
   return (
     <Card className="p-4">
@@ -349,6 +354,9 @@ function ApartmentCard({ goal, onTopUp }: { goal: Goal; onTopUp: () => void }) {
           <InfoRow label="Доход к концу срока" value={`≈ ${rub(projection)}`} />
         )}
         <InfoRow label="Взнос в месяц" value={rub(monthly)} bold />
+        {apartmentForecast && (
+          <ForecastRow forecast={apartmentForecast} />
+        )}
       </div>
       {isDeposit && rate > 0 && (
         <div className="mt-3">
@@ -408,6 +416,7 @@ function GenericCard({
   const ts = goal.deadline ? travelStats(s, goal, reference, planned) : null
   const overdue = ts?.overdue ?? false
   const achieved = saved >= goalTarget(s, goal)
+  const forecast = goalForecast(s, goal, s.settings.month)
   const tone = achieved ? 'ok' : overdue || ts?.status === 'red' ? 'bad' : ts?.status === 'yellow' ? 'warn' : ts?.status === 'green' ? 'ok' : undefined
   const label = achieved
     ? 'цель достигнута'
@@ -424,10 +433,11 @@ function GenericCard({
   return (
     <Card className="p-4">
       <GoalHeader goal={goal} tone={tone} label={label} />
-      <div className="mt-3 space-y-2">
+<div className="mt-3 space-y-2">
         {goal.deadline && <InfoRow label="Срок" value={formatDate(goal.deadline)} />}
         <InfoRow label="Счёт" value={accountLabel(s, goal.accountId)} />
         <InfoRow label="В плане" value={rub(ts?.planned ?? monthly)} bold />
+        {forecast && !achieved && <ForecastRow forecast={forecast} />}
         {ts && !achieved && (
           <>
             <InfoRow label="Нужно в день" value={rub(ts.perDay)} />
@@ -476,6 +486,50 @@ function InfoRow({ label, value, bold }: { label: string; value: string; bold?: 
         {value}
       </span>
     </div>
+  )
+}
+
+function ForecastRow({ forecast }: { forecast: GoalForecast }) {
+  if (forecast.achieved) {
+    return (
+      <div className="flex items-start gap-2 rounded-xl bg-ok-soft px-3 py-2 text-[11.5px] leading-snug text-ok">
+        <span className="mt-0.5 shrink-0">
+          <IconCheck size={14} />
+        </span>
+        <span>Цель достигнута.</span>
+      </div>
+    )
+  }
+  if (forecast.finished) {
+    return (
+      <div className="flex items-start gap-2 rounded-xl bg-warn-soft px-3 py-2 text-[11.5px] leading-snug text-warn">
+        <span className="mt-0.5 shrink-0">
+          <IconAlert size={14} />
+        </span>
+        <span>
+          При текущем взносе цель не будет достигнута стабильно — требуется{' '}
+          <span className="tnum font-semibold">{rub(forecast.contribution)}</span> в месяц.
+        </span>
+      </div>
+    )
+  }
+  if (forecast.months != null && forecast.months > 0) {
+    return (
+      <InfoRow
+        label="Прогноз"
+        value={
+          forecast.reachedAt
+            ? `через ${monthsPhrase(forecast.months)} (${formatDate(forecast.reachedAt)})`
+            : `через ${monthsPhrase(forecast.months)}`
+        }
+      />
+    )
+  }
+  return (
+    <InfoRow
+      label="Нужно в месяц"
+      value={`${rub(forecast.contribution)} — цель ещё не достигнута`}
+    />
   )
 }
 

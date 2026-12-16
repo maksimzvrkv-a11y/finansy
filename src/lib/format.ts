@@ -83,3 +83,7 @@ export function daysWord(n: number): string {
 export function monthsWord(n: number): string {
   return plural(n, 'месяц', 'месяца', 'месяцев')
 }
+
+export function monthsPhrase(n: number): string {
+  return `${n} ${monthsWord(n)}`
+}

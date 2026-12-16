@@ -15,8 +15,9 @@ import {
   desiredContributionAtStart,
   estimatedInterest,
   freeLimitsUsage,
-  goalSaved,
+goalSaved,
   goalTarget,
+  goalForecast,
   hasInterestOperation,
   incomeReconciliation,
   interestAccrualMonths,
@@ -914,7 +915,7 @@ const estimated = estimatedInterest(data, depositAccount, '2027-02')
     expect(projectedInterest(data, depositAccount, '2027-01')).toBe(1750 * 3)
   })
 
-  it('проценты учитываются как доход в сверке счетов', () => {
+it('проценты учитываются как доход в сверке счетов', () => {
     const data = make({
       accounts: [depositAccount],
       operations: [
@@ -935,5 +936,66 @@ const estimated = estimatedInterest(data, depositAccount, '2027-02')
     expect(recon.income).toBe(1167)
     expect(recon.accountsTotal).toBe(101167)
     expect(recon.ok).toBe(true)
+  })
+})
+
+describe('прогноз достижения цели', () => {
+  it('считает месяцы до цели без процентов', () => {
+    const data = make({
+      goals: [
+        goal('g', 'fixed', 0, 10000, { target: 60000, openingSaved: 30000 })
+      ]
+    })
+
+    const f = goalForecast(data, data.goals[0], '2026-12')
+
+    expect(f.remaining).toBe(30000)
+    expect(f.contribution).toBe(10000)
+    expect(f.rate).toBe(0)
+    expect(f.achieved).toBe(false)
+    expect(f.months).toBe(3)
+    expect(f.reachedAt).toBe('2027-03')
+  })
+
+  it('учитывает капитализацию процентов по вкладу', () => {
+    const data = make({
+      accounts: [
+        { id: 'dep', bank: 'Банк', kind: 'вклад', name: 'Вклад', openingBalance: 100000, rate: 14 }
+      ],
+      goals: [goal('g', 'apartment', 0, 10000, { target: 250000, openingSaved: 100000, accountId: 'dep' })]
+    })
+
+    const f = goalForecast(data, data.goals[0], '2026-12')
+
+    expect(f.rate).toBe(14)
+    expect(f.months).toBeGreaterThan(0)
+    expect(f.reachedAt).toBeTruthy()
+  })
+
+  it('помечает достигнутую цель', () => {
+    const data = make({
+      goals: [
+        goal('g', 'fixed', 0, 0, { target: 50000, openingSaved: 50000 })
+      ]
+    })
+
+    const f = goalForecast(data, data.goals[0], '2026-12')
+
+    expect(f.achieved).toBe(true)
+    expect(f.months).toBe(0)
+  })
+
+  it('помечает недостижимую цель без взноса', () => {
+    const data = make({
+      goals: [
+        goal('g', 'fixed', 0, 0, { target: 100000, openingSaved: 1000 })
+      ]
+    })
+
+    const f = goalForecast(data, data.goals[0], '2026-12')
+
+    expect(f.achieved).toBe(false)
+    expect(f.finished).toBe(true)
+    expect(f.months).toBeNull()
   })
 })

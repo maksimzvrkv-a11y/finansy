@@ -222,3 +222,11 @@ export interface Reminder {
   date?: string
   days?: number
 }
+
+export interface MonthlyRolloverResult {
+  month: string
+  addedIncomes: string[]
+  addedExpenses: string[]
+  skippedIncomes: string[]
+  skippedExpenses: string[]
+}

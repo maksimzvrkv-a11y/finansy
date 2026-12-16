@@ -21,6 +21,7 @@ import {
   monthKey,
   monthReference,
   monthsToDeadline,
+  nextMonth,
   subtractMonths
 } from './dates'
 import { monthsWord, rub } from './format'
@@ -495,6 +496,82 @@ export function goalSavedBefore(data: AppData, goal: Goal, month: string): numbe
     )
     .reduce((s, o) => s + o.amount, 0)
   return goal.openingSaved + delta
+}
+
+// ---------- Goal forecast ----------
+// Индикативный прогноз: сколько месяцев нужно, чтобы достичь цели при
+// ежемесячном взносе и капитализации процентов по вкладу.
+
+export interface GoalForecast {
+  remaining: number
+  contribution: number
+  rate: number
+  months: number | null
+  achieved: boolean
+  finished: boolean
+  reachedAt: string | null
+}
+
+function forecastMonths(
+  initial: number,
+  contribution: number,
+  rate: number,
+  target: number,
+  maxMonths = 1200
+): number | null {
+  let balance = Math.max(0, initial)
+  if (balance >= target) return 0
+  if (contribution <= 0 && rate <= 0) return null
+  for (let m = 1; m <= maxMonths; m++) {
+    if (rate > 0) balance += Math.round((balance * rate) / 100 / 12)
+    balance += contribution
+    if (balance >= target) return m
+  }
+  return null
+}
+
+function forecastMonthKey(month: string, months: number | null): string | null {
+  if (months == null) return null
+  let key = month
+  for (let i = 0; i < months; i++) key = nextMonth(key)
+  return key
+}
+
+export function goalForecast(
+  data: AppData,
+  goal: Goal,
+  throughMonth?: string
+): GoalForecast {
+  const reference = throughMonth ?? monthKey()
+  const target = goalTarget(data, goal)
+  const current = goalSaved(data, goal, reference)
+  const account = getAccount(data, goal.accountId)
+  const rate = account?.kind === 'вклад' ? interestRatePercent(account) : 0
+  const c = desiredContribution(data, goal, reference)
+  const contribution = target - current > 0 ? c : 0
+
+  if (target - current <= 0) {
+    return {
+      remaining: Math.max(0, target - current),
+      contribution,
+      rate,
+      months: 0,
+      achieved: true,
+      finished: false,
+      reachedAt: reference
+    }
+  }
+
+  const months = forecastMonths(current, contribution, rate, target)
+  return {
+    remaining: Math.max(0, target - current),
+    contribution,
+    rate,
+    months,
+    achieved: false,
+    finished: months === null,
+    reachedAt: forecastMonthKey(reference, months)
+  }
 }
 
 // ---------- Goals ----------
