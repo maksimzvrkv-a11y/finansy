@@ -98,7 +98,8 @@ const operationSchema = z
     mandatory: z.boolean().optional(),
     sourceId: z.string().optional(),
     allocation: z.boolean().optional(),
-    auto: z.boolean().optional()
+    auto: z.boolean().optional(),
+    unexpected: z.boolean().optional()
   })
   .passthrough()
   .superRefine((value, ctx) => {

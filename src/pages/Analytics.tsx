@@ -93,7 +93,11 @@ export function Analytics() {
         )
       }))
     const factFree = months.reduce(
-      (sum, m) => sum + operationsOfKind(s, m, ['expense']).filter((o) => !o.mandatory).reduce((a, o) => a + o.amount, 0),
+      (sum, m) =>
+        sum +
+        operationsOfKind(s, m, ['expense'])
+          .filter((o) => !o.mandatory && !o.unexpected)
+          .reduce((a, o) => a + o.amount, 0),
       0
     )
     rows.push({ name: 'Свободные', plan: plan.free * months.length, fact: factFree })

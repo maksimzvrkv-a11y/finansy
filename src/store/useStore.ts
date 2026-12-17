@@ -71,6 +71,8 @@ interface Actions {
     date: string
     comment?: string
     mandatory: boolean
+    unexpected?: boolean
+    title?: string
     fromAccountId?: string
   }) => void
   postPlannedExpenses: (
@@ -376,10 +378,11 @@ export const useStore = create<Store>()(
                 date: input.date,
                 month: input.date.slice(0, 7),
                 amount,
-                title: input.category,
+                title: input.title ?? input.category,
                 category: input.category,
                 comment: input.comment,
                 mandatory: input.mandatory,
+                unexpected: input.unexpected,
                 fromAccountId: input.fromAccountId ?? defaultSourceAccountId(s)
               }
             ]

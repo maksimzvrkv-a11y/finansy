@@ -319,3 +319,29 @@ describe('перенос на следующий месяц', () => {
     expect(after.operations.some((o) => o.kind === 'income' && o.sourceId === 'income-once')).toBe(false)
   })
 })
+
+describe('непредвиденные расходы', () => {
+  it('создаёт операцию расхода с флагом unexpected', () => {
+    const before = useStore.getState()
+    useStore.getState().addExpenseOp({
+      category: 'Непредвиденные траты',
+      amount: 7000,
+      date: '2026-12-20',
+      mandatory: false,
+      unexpected: true
+    })
+
+    const after = useStore.getState()
+    const added = after.operations.find((o) => o.month === '2026-12' && o.unexpected)
+
+    expect(added).toBeTruthy()
+    expect(added).toMatchObject({
+      kind: 'expense',
+      amount: 7000,
+      unexpected: true,
+      mandatory: false,
+      month: '2026-12'
+    })
+    expect(after.operations.length).toBe(before.operations.length + 1)
+  })
+})

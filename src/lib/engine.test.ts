@@ -14,8 +14,9 @@ import {
   cushionTarget,
   desiredContributionAtStart,
   estimatedInterest,
+  freeExpenses,
   freeLimitsUsage,
-goalSaved,
+  goalSaved,
   goalTarget,
   goalForecast,
   hasInterestOperation,
@@ -28,7 +29,9 @@ goalSaved,
   projectedInterest,
   reconcileAccounts,
   transfers,
-  travelStats
+  travelStats,
+  unexpectedExpenses,
+  unexpectedTotalForMonth
 } from './engine'
 
 const MONTH = '2026-12'
@@ -997,5 +1000,70 @@ describe('прогноз достижения цели', () => {
     expect(f.achieved).toBe(false)
     expect(f.finished).toBe(true)
     expect(f.months).toBeNull()
+  })
+})
+
+describe('непредвиденные расходы', () => {
+  const unexpected = (
+    id: string,
+    amount: number,
+    month = MONTH,
+    category = 'Непредвиденные траты'
+  ): Operation => ({
+    id,
+    kind: 'expense',
+    date: `${month}-15`,
+    month,
+    amount,
+    title: category,
+    category,
+    mandatory: false,
+    unexpected: true
+  })
+
+  it('выделяет непредвиденные траты из общих расходов', () => {
+    const data = make({
+      operations: [
+        expense('m1', 'Связь', 1200),
+        unexpected('u1', 5000),
+        expense('f1', 'Кафе', 800, false)
+      ]
+    })
+
+    expect(unexpectedExpenses(data, MONTH).map((o) => o.id)).toEqual(['u1'])
+    expect(unexpectedTotalForMonth(data, MONTH)).toBe(5000)
+    expect(freeExpenses(data, MONTH).map((o) => o.id)).toEqual(['f1'])
+  })
+
+  it('уменьшает свободный остаток и попадает в план', () => {
+    const data = make({
+      incomes: [salary],
+      expenses: mandatory,
+      goals: [
+        goal('g1', 'cushion', 0, 10000, { target: 44100 }),
+        goal('g2', 'apartment', 1, 40000),
+        goal('g3', 'fixed', 2, 21000),
+        goal('g4', 'fixed', 3, 5000)
+      ],
+      operations: [unexpected('u1', 10000)]
+    })
+
+    const plan = computePlan(data, MONTH)
+
+    expect(plan.unexpectedTotal).toBe(10000)
+    expect(plan.free).toBe(59300)
+    expect(plan.freeLeft).toBe(49300)
+  })
+
+  it('не считает непредвиденные траты в обязательных фактах', () => {
+    const data = make({
+      expenses: mandatory,
+      operations: [unexpected('u1', 3000, MONTH, 'Лекарства')]
+    })
+
+    const plan = computePlan(data, MONTH)
+
+    expect(plan.mandatoryFact).toBe(0)
+    expect(overPlanAmount(data, MONTH)).toBe(0)
   })
 })

@@ -401,7 +401,15 @@ export function expenseFactsByCategory(data: AppData, month: string): Map<string
 }
 
 export function freeExpenses(data: AppData, month: string): Operation[] {
-  return operationsOfKind(data, month, ['expense']).filter((o) => !o.mandatory)
+  return operationsOfKind(data, month, ['expense']).filter((o) => !o.mandatory && !o.unexpected)
+}
+
+export function unexpectedExpenses(data: AppData, month: string): Operation[] {
+  return operationsOfKind(data, month, ['expense']).filter((o) => o.unexpected)
+}
+
+export function unexpectedTotalForMonth(data: AppData, month: string): number {
+  return unexpectedExpenses(data, month).reduce((s, o) => s + o.amount, 0)
 }
 
 export function overPlanAmount(data: AppData, month: string): number {
@@ -457,8 +465,9 @@ export function allocationsForMonth(data: AppData, month: string): Operation[] {
 
 export function freeUsedForMonth(data: AppData, month: string): number {
   const free = freeExpenses(data, month).reduce((s, o) => s + o.amount, 0)
+  const unexpected = unexpectedTotalForMonth(data, month)
   const allocated = allocationsForMonth(data, month).reduce((s, o) => s + o.amount, 0)
-  return free + allocated
+  return free + unexpected + allocated
 }
 
 export function contributedToGoal(data: AppData, month: string, goalId: string): number {
@@ -718,9 +727,10 @@ export function computePlan(data: AppData, month: string): PlanResult {
   const deficit = Math.max(0, desiredSavings - savingsTotal)
   const hardDeficit = Math.max(0, mandatoryEffective - income)
   const free = hardDeficit > 0 ? 0 : income - mandatoryEffective - savingsTotal
+  const unexpectedTotal = unexpectedTotalForMonth(data, month)
   const freeAllocated = allocationsForMonth(data, month).reduce((s, o) => s + o.amount, 0)
   const freeSpent = freeExpenses(data, month).reduce((s, o) => s + o.amount, 0)
-  const freeUsed = freeSpent + freeAllocated
+  const freeUsed = freeSpent + unexpectedTotal + freeAllocated
   const freeLeft = Math.max(0, free - freeUsed)
 
   const rows: PlanRow[] = []
@@ -787,6 +797,7 @@ export function computePlan(data: AppData, month: string): PlanResult {
     freeAllocated,
     freeSpent,
     freeLeft,
+    unexpectedTotal,
     deficit,
     hardDeficit,
     desiredSavings,

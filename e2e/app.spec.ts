@@ -539,6 +539,45 @@ test('вклад показывает прогноз достижения цел
   await expect(page.getByText(/Прогноз/).first()).toBeVisible()
 })
 
+test('непредвиденный расход уменьшает свободные и виден в сводке', async ({ page }) => {
+  await reset(page)
+  await page.getByRole('link', { name: 'Финансы' }).click()
+  await page.getByRole('button', { name: 'Свободные' }).click()
+  await page.getByRole('button', { name: 'Непредвиденный', exact: true }).click()
+
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Название').fill('Ремонт стиральной машины')
+  await dialog.getByLabel('Сумма непредвиденного расхода').fill('8000')
+  await dialog.getByRole('button', { name: 'Добавить расход' }).click()
+
+  await page.waitForFunction(() => {
+    const raw = localStorage.getItem('finansy-store')
+    if (!raw) return false
+    const state = JSON.parse(raw).state as {
+      settings?: { month?: string }
+      operations?: { kind?: string; amount?: number; unexpected?: boolean; title?: string }[]
+    }
+    return Boolean(
+      state.operations?.some(
+        (o) => o.kind === 'expense' && o.unexpected && o.amount === 8000
+      )
+    )
+  })
+
+  await page.reload()
+  await page.getByRole('link', { name: 'Финансы' }).click()
+  await page.getByRole('button', { name: 'Свободные' }).click()
+  const unexpectedRow = page.getByText('Ремонт стиральной машины')
+  await unexpectedRow.scrollIntoViewIfNeeded()
+  await expect(unexpectedRow).toBeVisible()
+  await expect(page.getByText('непредвиденный', { exact: true })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Обзор' }).click()
+  await expect(page.getByText('Непредвиденные расходы за месяц')).toBeVisible()
+  await expect(page.getByText(/−8\s*000\s*₽/).first()).toBeVisible()
+  await expect(page.getByText(/51\s*300\s*₽/).first()).toBeVisible()
+})
+
 test('все экраны помещаются в 360 px', async ({ page }) => {
   const routes: [string, string][] = [
     ['/#/', 'Обзор'],

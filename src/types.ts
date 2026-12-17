@@ -52,6 +52,7 @@ export interface Operation {
   sourceId?: string
   allocation?: boolean
   auto?: boolean
+  unexpected?: boolean
 }
 
 export interface Goal {
@@ -133,6 +134,7 @@ export interface PlanResult {
   freeAllocated: number
   freeSpent: number
   freeLeft: number
+  unexpectedTotal: number
   deficit: number
   hardDeficit: number
   desiredSavings: number

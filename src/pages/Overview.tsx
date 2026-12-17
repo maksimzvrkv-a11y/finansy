@@ -273,6 +273,13 @@ export function Overview() {
           </div>
         )}
 
+        {plan.unexpectedTotal > 0 && (
+          <div className="mt-2 flex items-center justify-between rounded-xl bg-warn-soft px-3 py-2.5">
+            <p className="text-[11px] text-ink-faint">Непредвиденные расходы за месяц</p>
+            <p className="tnum text-[15px] font-semibold text-bad">−{rub(plan.unexpectedTotal)}</p>
+          </div>
+        )}
+
         <div className="mt-2 flex items-center justify-between rounded-xl bg-surface2 px-3 py-2.5">
           <p className="text-[11px] text-ink-faint">На счетах</p>
           <p className="tnum text-[15px] font-semibold text-ink">{rub(accountsTotal)}</p>

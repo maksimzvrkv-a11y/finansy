@@ -17,7 +17,8 @@ import {
   plannedExpenseSuggestions,
   receiptAllocations,
   reconcileAccounts,
-  transfers
+  transfers,
+  unexpectedExpenses
 } from '../lib/engine'
 import { formatDate, monthKey, monthLabel, nextMonth, todayISO } from '../lib/dates'
 import { operationsToCSV, csvFileName } from '../lib/csv'
@@ -69,7 +70,7 @@ export function Finances() {
   const month = s.settings.month
 
   const [tab, setTab] = useState<Tab>('income')
-  const [sheet, setSheet] = useState<null | 'receipt' | 'expense' | 'free' | 'distribute'>(null)
+  const [sheet, setSheet] = useState<null | 'receipt' | 'expense' | 'free' | 'distribute' | 'unexpected'>(null)
   const [incomeEditing, setIncomeEditing] = useState<Income | 'new' | null>(null)
   const [editingOp, setEditingOp] = useState<Operation | null>(null)
   const [factCategory, setFactCategory] = useState<{ category: string; plan: number } | null>(null)
@@ -108,6 +109,8 @@ export function Finances() {
   const freeOps = freeExpenses(s, month)
   const freeSpent = freeOps.reduce((a, o) => a + o.amount, 0)
   const freeLeft = plan.freeLeft
+  const unexpectedOps = unexpectedExpenses(s, month)
+  const unexpectedTotal = unexpectedOps.reduce((a, o) => a + o.amount, 0)
 
   const incomeRecon = incomeReconciliation(s, month)
   const suggestions = plannedExpenseSuggestions(s, month)
@@ -743,6 +746,71 @@ export function Finances() {
             </Card>
           </div>
 
+          <div>
+            <SectionTitle
+              title="Непредвиденные расходы"
+              subtitle={`${unexpectedOps.length} ${plural(
+                unexpectedOps.length,
+                'трата',
+                'траты',
+                'трат'
+              )} · ${rub(unexpectedTotal)}`}
+              action={
+                <Button size="sm" variant="primary" onClick={() => setSheet('unexpected')}>
+                  <IconPlus size={15} /> Непредвиденный
+                </Button>
+              }
+            />
+            <Card className="divide-y divide-line">
+              {unexpectedOps.length === 0 && (
+                <div className="p-4">
+                  <EmptyState text="Непредвиденных трат за месяц нет." />
+                </div>
+              )}
+              {unexpectedOps.map((o) => (
+                <div key={o.id} className="flex items-center gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-medium text-ink">
+                      {o.title || o.category}
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-faint">
+                      <Badge tone="warn">непредвиденный</Badge>
+                      {o.category && o.category !== (o.title || o.category) ? `${o.category} · ` : ''}
+                      {formatDate(o.date)}
+                      {o.comment ? ` · ${o.comment}` : ''}
+                    </p>
+                  </div>
+                  <span className="tnum shrink-0 text-[14px] font-semibold text-bad">−{rub(o.amount)}</span>
+                  <button
+                    type="button"
+                    aria-label="Изменить непредвиденный расход"
+                    onClick={() => setEditingOp(o)}
+                    className="grid h-11 w-11 place-items-center rounded-lg text-ink-faint hover:bg-surface2 hover:text-ink"
+                  >
+                    <IconPencil size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Удалить непредвиденный расход"
+                    onClick={() => {
+                      const operation = o
+                      s.deleteOperation(o.id)
+                      toast('Трата удалена', {
+                        action: {
+                          label: 'Отменить',
+                          onClick: () => s.restoreOperation(operation)
+                        }
+                      })
+                    }}
+                    className="grid h-11 w-11 place-items-center rounded-lg text-ink-faint hover:bg-bad-soft hover:text-bad"
+                  >
+                    <IconTrash size={15} />
+                  </button>
+                </div>
+              ))}
+            </Card>
+          </div>
+
           <Button
             variant="secondary"
             className="h-12 w-full"
@@ -1122,6 +1190,7 @@ export function Finances() {
       />
       <ExpenseSheet open={sheet === 'expense'} onClose={() => setSheet(null)} month={month} />
       <FreeSheet open={sheet === 'free'} onClose={() => setSheet(null)} month={month} left={freeLeft} />
+      <UnexpectedSheet open={sheet === 'unexpected'} onClose={() => setSheet(null)} month={month} />
       <FactSheet
         key={factCategory?.category ?? 'none'}
         target={factCategory}
@@ -1584,6 +1653,136 @@ function FreeSheet({
             </select>
           </Field>
         )}
+      </div>
+    </Sheet>
+  )
+}
+
+function UnexpectedSheet({
+  open,
+  onClose,
+  month
+}: {
+  open: boolean
+  onClose: () => void
+  month: string
+}) {
+  const s = useStore()
+  const toast = useToast()
+  const [title, setTitle] = useState('')
+  const [amount, setAmount] = useState(0)
+  const [date, setDate] = useState('')
+  const [category, setCategory] = useState('Непредвиденные траты')
+  const [comment, setComment] = useState('')
+  const [fromAccountId, setFromAccountId] = useState(() => defaultSourceAccountId(s))
+
+  useEffect(() => {
+    if (!open) return
+    setDate(month === monthKey() ? todayISO() : `${month}-28`)
+    setFromAccountId(defaultSourceAccountId(s))
+  }, [open, month, s])
+
+  const lastDay = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()
+  const minDate = `${month}-01`
+  const maxDate = `${month}-${String(lastDay).padStart(2, '0')}`
+
+  const save = () => {
+    const cat = (category.trim() || 'Непредвиденные траты').trim()
+    if (!title.trim() || amount <= 0) return
+    if (date.slice(0, 7) !== month) {
+      toast('Дата должна быть в выбранном месяце')
+      return
+    }
+    s.addExpenseOp({
+      category: cat,
+      title: title.trim(),
+      amount,
+      date,
+      comment: comment.trim() || undefined,
+      mandatory: false,
+      unexpected: true,
+      fromAccountId: fromAccountId || undefined
+    })
+    toast('Непредвиденный расход добавлен')
+    setTitle('')
+    setAmount(0)
+    setCategory('Непредвиденные траты')
+    setComment('')
+    onClose()
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Непредвиденный расход"
+      footer={
+        <Button
+          variant="primary"
+          className="h-12 w-full"
+          onClick={save}
+          disabled={!title.trim() || amount <= 0}
+        >
+          Добавить расход
+        </Button>
+      }
+    >
+      <div className="space-y-3">
+        <Field label="Название">
+          <input
+            className={inputCls}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Ремонт, штраф, поломка"
+            autoFocus
+          />
+        </Field>
+        <Field label="Сумма">
+          <NumericInput value={amount} onChange={setAmount} ariaLabel="Сумма непредвиденного расхода" quick />
+        </Field>
+        <Field label="Дата">
+          <input
+            type="date"
+            className={inputCls}
+            min={minDate}
+            max={maxDate}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </Field>
+        <Field label="Категория" hint="По умолчанию — «Непредвиденные траты»">
+          <input
+            className={inputCls}
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          />
+        </Field>
+        {s.accounts.length > 0 && (
+          <Field label="Счёт списания">
+            <select
+              className={inputCls}
+              value={fromAccountId}
+              onChange={(e) => setFromAccountId(e.target.value)}
+            >
+              {s.accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.bank} · {a.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field label="Комментарий">
+          <input
+            className={inputCls}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="Необязательно"
+          />
+        </Field>
+        <p className="rounded-xl bg-warn-soft px-3 py-2 text-[11.5px] leading-snug text-warn">
+          Внеплановая трата уменьшит свободные деньги за месяц и попадает в отдельный отчёт.
+        </p>
       </div>
     </Sheet>
   )
